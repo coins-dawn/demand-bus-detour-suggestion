@@ -1,6 +1,6 @@
 # tsuin-demand
 
-かわまる 通院寄り道シミュレーション（試作）。静的サイト（HTML + JavaScript）で、サーバーの処理はありません。
+静的サイト（HTML + JavaScript）で、サーバーの処理はありません。
 
 ## 動かし方
 
@@ -10,9 +10,9 @@ python3.9 scripts/build_data.py            # web/data/kawagoe.json（はじめ�
 python3 scripts/build_area.py              # web/data/area.json（地区 1〜3 と市中心部のエリア。e-Stat の小地域境界が要る）
 python3 scripts/build_rail.py              # web/data/rail.json（鉄道。ODPT_CHALLENGE_TOKEN が要る）
 python3 scripts/build_med.py               # web/data/med.json（病院・診療所。OSRM の徒歩が要る）
-python3.9 scripts/build_data.py --geom     # もう一度: 寄り道の場所を病院・駅のまわりから拾う ＋ 停留所間の道路の形（OSRM が要る）
+python3.9 scripts/build_data.py --geom     # もう一度: 場所の抽出と停留所間の道路の形（OSRM が要る）
 python3 scripts/build_walk.py              # web/data/walk.json（歩く道の形と道のり。OSRM の徒歩が要る）
-python3 scripts/build_door.py              # web/data/door_<地区>.json（バス停 ⇔ 病院 のタクシーと歩きの道。OSRM の車と徒歩が要る）
+python3 scripts/build_door.py              # web/data/door_<地区>.json（バス停と病院のあいだの道。OSRM の車と徒歩が要る）
 
 # 2. 配信して開く
 python3 scripts/serve.py                     # http://localhost:8004/（ポートは引数で変えられる）
@@ -55,7 +55,7 @@ python3 scripts/serve.py                     # http://localhost:8004/（ポー�
 
 - `web/engine.js` … 配車の計算（車 1 台・挿入法）。ブラウザでも Node でも動く
 - `web/planner.js` … デマンドバスの便をさがす部品
-- `web/trip.js` … 片道の経路の候補（デマンドバス・電車・歩き・寄り道・タクシー）
+- `web/trip.js` … 経路の候補を作る
 - `web/app.js` … 画面と地図（MapLibre GL JS ＋ OpenFreeMap）
 - `web/about.html` … このサービスについて（出典・ライセンスの表示）
 - `scripts/build_data.py` … 画面が読むデータを作る
@@ -63,7 +63,7 @@ python3 scripts/serve.py                     # http://localhost:8004/（ポー�
 - `scripts/build_area.py` … 地区のエリアを作る
 - `scripts/build_med.py` … 病院・診療所を作る
 - `scripts/build_walk.py` … 歩く道の形と道のりを作る
-- `scripts/build_door.py` … バス停と病院のあいだのタクシー・歩きの道を作る
+- `scripts/build_door.py` … バス停と病院のあいだの道を作る
 - `scripts/shot.py` … 画面を撮る（Playwright）
 - `tests/` … `node tests/replay.test.js`、`node tests/trip.test.js`
 
