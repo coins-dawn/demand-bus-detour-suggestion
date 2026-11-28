@@ -22,22 +22,22 @@ python3 scripts/serve.py                     # http://localhost:8004/（ポー�
 
 - デマンド交通データ: `../data-exploration/scripts/demand_fetch.py`
 - 車の所要時間表（`osrm_table.npz`）: `../data-exploration/scripts/osrm_matrix.py`
-- OSRM のグラフ: `../data-exploration/scripts/osrm_build.py kawagoe`（`/var/tmp/odc2026-osrm` に作る）
+- OSRM のグラフ: `../data-exploration/scripts/osrm_build.py kawagoe`（`/var/tmp/osrm` に作る）
 - 道路の形を取るときは OSRM を立てておく:
-  `docker run -d --rm -p 5055:5000 -v /var/tmp/odc2026-osrm:/data osrm/osrm-backend osrm-routed --algorithm mld /data/kawagoe.osrm`
+  `docker run -d --rm -p 5055:5000 -v /var/tmp/osrm:/data osrm/osrm-backend osrm-routed --algorithm mld /data/kawagoe.osrm`
 - 歩く道を取るときは OSRM の徒歩のグラフを作って立てておく:
   ```sh
-  docker run --rm -v /var/tmp/odc2026-osrm-foot:/data osrm/osrm-backend osrm-extract -p /opt/foot.lua /data/kawagoe.osm.pbf
-  docker run --rm -v /var/tmp/odc2026-osrm-foot:/data osrm/osrm-backend osrm-partition /data/kawagoe.osrm
-  docker run --rm -v /var/tmp/odc2026-osrm-foot:/data osrm/osrm-backend osrm-customize /data/kawagoe.osrm
-  docker run -d --rm -p 5056:5000 -v /var/tmp/odc2026-osrm-foot:/data osrm/osrm-backend osrm-routed --algorithm mld /data/kawagoe.osrm
+  docker run --rm -v /var/tmp/osrm-foot:/data osrm/osrm-backend osrm-extract -p /opt/foot.lua /data/kawagoe.osm.pbf
+  docker run --rm -v /var/tmp/osrm-foot:/data osrm/osrm-backend osrm-partition /data/kawagoe.osrm
+  docker run --rm -v /var/tmp/osrm-foot:/data osrm/osrm-backend osrm-customize /data/kawagoe.osrm
+  docker run -d --rm -p 5056:5000 -v /var/tmp/osrm-foot:/data osrm/osrm-backend osrm-routed --algorithm mld /data/kawagoe.osrm
   ```
 - 医療情報ネット: 厚生労働省のページから 2026-06-01 時点の `01-1`・`01-2`・`02-1`・`02-2` を取り、
   `../data-exploration/data/iryo/20260601/` に展開する（`MED_DIR` で変えられる）
 - 鉄道の線の形（OSM）:
   ```sh
   osmium tags-filter -O -o rail.pbf kawagoe.osm.pbf w/railway=rail r/route=train
-  osmium export -O -f geojsonseq -o /var/tmp/odc2026-rail/rail.geojsonseq rail.pbf
+  osmium export -O -f geojsonseq -o /var/tmp/osm-rail/rail.geojsonseq rail.pbf
   ```
 - 周辺の場所（OSM）:
   ```sh

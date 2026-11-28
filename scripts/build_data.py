@@ -8,7 +8,7 @@
 - demand/kawagoe/gtfs/        … ODPT デマンド交通 GTFS-Flex（川越市「かわまる」）
 - demand/kawagoe/demand/      … 同 需要情報（乗降の実績）
 - demand/kawagoe/osrm_table.npz … 停留所間の車の所要時間（OSRM）
-- /var/tmp/odc2026-osrm/kawagoe_spots.geojsonseq … OSM から抜いたカフェ・店・公園など
+- /var/tmp/osrm/kawagoe_spots.geojsonseq … OSM から抜いたカフェ・店・公園など
   （osmium tags-filter で作る。手順は README）
 
 道路の形は OSRM の /route を停留所の組ごとに叩く（OSRM_URL、既定 http://localhost:5055）。
@@ -32,7 +32,7 @@ ROOT = os.path.dirname(HERE)
 DX = os.path.join(ROOT, "..", "data-exploration")
 DATA = os.path.join(DX, "data", "demand", "kawagoe")
 OUT = os.path.join(ROOT, "web", "data")
-SPOTS = os.environ.get("SPOTS", "/var/tmp/odc2026-osrm/kawagoe_spots.geojsonseq")
+SPOTS = os.environ.get("SPOTS", "/var/tmp/osrm/kawagoe_spots.geojsonseq")
 OSRM_URL = os.environ.get("OSRM_URL", "http://localhost:5055")
 
 DISTRICTS = {"1": "地区1", "2": "地区2", "3": "地区3"}

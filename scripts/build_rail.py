@@ -5,7 +5,7 @@
 
 - 列車の時刻: ODPT の odpt:TrainTimetable（チャレンジ専用トークン ODPT_CHALLENGE_TOKEN が要る。
   ワークスペースの .env か環境変数から読む）。取ったものは work/rail_tt.json に置いて使い回す
-- 線の形: OpenStreetMap（/var/tmp/odc2026-rail/rail.geojsonseq。作り方は README）
+- 線の形: OpenStreetMap（/var/tmp/osm-rail/rail.geojsonseq。作り方は README）
 
 かわまるの乗り場がある駅と、乗り換えに使う川越駅だけを残す。
 """
@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "work")
 OUT = os.path.join(ROOT, "web", "data")
-RAIL_OSM = os.environ.get("RAIL_OSM", "/var/tmp/odc2026-rail/rail.geojsonseq")
+RAIL_OSM = os.environ.get("RAIL_OSM", "/var/tmp/osm-rail/rail.geojsonseq")
 
 RAILWAYS = {
     "Tobu.Tojo": {"key": "TJ", "name": "東武東上線", "color": "#1f4e9e"},

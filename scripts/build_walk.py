@@ -7,7 +7,7 @@ walk.json = {"p": {"<a>|<b>": [符号化した線, 道のり m]}, "c": {"<起点
   a, b は 乗り場の id ／ "h<医療情報ネットの ID>"（病院・診療所）／ "s<番号>"（kawagoe.json の spots の並び）。a < b の向きで持つ。
   c は、病院と駅の乗り場ごとに「寄り道の候補にする場所」（種類ごとに近い 2 か所、SPOT_M 以内）。
 OSRM の徒歩のグラフを立てておく（OSRM_FOOT、既定 http://localhost:5056）:
-  docker run -d --rm -p 5056:5000 -v /var/tmp/odc2026-osrm-foot:/data osrm/osrm-backend osrm-routed --algorithm mld /data/kawagoe.osrm
+  docker run -d --rm -p 5056:5000 -v /var/tmp/osrm-foot:/data osrm/osrm-backend osrm-routed --algorithm mld /data/kawagoe.osrm
 """
 import collections
 import json
