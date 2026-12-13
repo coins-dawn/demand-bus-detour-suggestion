@@ -253,10 +253,11 @@ function syncForm() {
   $("time").textContent = S.E != null ? fmt(S.E) : "えらぶ";
   $("time").classList.toggle("empty", S.E == null);
   hospWarn();
-  // 検索ボタンはない: 条件がそろったら帰りの経路をさがす（変わっていなければ、さがし直さない）
-  const key = ready() ? [S.hosp, S.stop, S.di, S.E, S.genre].join("|") : "";
-  if (key !== S.key) { S.key = key; if (key) search(); else clearResults(); }
+  $("go").disabled = !ready();
+  // 「検索」を押したときと条件が変わったら、結果を消して地図を 1 枚にもどす
+  if (S.view === "back" && condKey() !== S.key) clearResults();
 }
+const condKey = () => ready() ? [S.hosp, S.stop, S.di, S.E, S.genre].join("|") : "";
 const ready = () => !!(S.stop && S.hosp && S.di >= 0 && S.E != null);
 function setDate(i) {
   S.di = i;
@@ -276,9 +277,10 @@ function focusSel() {
 
 // ------------------------------------------------------------------ 帰りの経路の候補（左のペインの下）
 function clearResults() {
-  S.back = S.backSel = null;
+  S.back = S.backSel = null; S.key = "";
   setView("form");
   drawTrace();
+  if (map) splitMap(false);
 }
 function placeName(k) {
   if (!k) return "";
@@ -296,18 +298,17 @@ const endT = () => S.E;
 // 帰り: 実績の予約を受け付け直した車の予定に差し込む。診察がのびても間に合う遅い便も出す
 async function search() {
   closePop();
-  const key = S.key;
+  if (!ready()) return;
+  const key = S.key = condKey();
+  $("go").classList.add("busy");
   await loadDoor(G);   // バス停と病院のあいだの歩く道
-  if (key !== S.key) return;   // 読んでいるあいだに条件が変わった
+  if (key !== condKey()) { $("go").classList.remove("busy"); return; }   // 読んでいるあいだに条件が変わった
   const H = medOf(S.hosp), E = endT();
   const r = S.back = trip.back(S.hosp, S.stop, E, { buffer: true, group: S.genre || null });
   // タブにするのは、寄り道の候補と「寄り道なし」（すぐ帰る・歩く）。タクシーと「病院で待って遅い便」は出さない
   r.opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
   r.opts = r.opts.filter((o) => o.kind === "spot").concat(r.opts.filter((o) => o.kind !== "spot"));   // 寄り道の候補を先に、「寄り道なし」は右端
   setView("back");
-  $("back-sub").innerHTML = `<div class="rs-route"><span class="ic ic-hospital-building"></span><b>${esc(H.name)}</b></div>
-    <div class="rs-route"><span class="ic ic-home-variant"></span><b>${esc(stopName(S.stop))}</b></div>
-    <div class="rs-t">診察が終わる見込み <b>${fmt(E)}</b><span>〜1時間後の便まで</span></div>`;
   const notes = [];
   const hn = hospNote(H);
   if (hn) notes.push(`<p class="note-card bad"><span class="ic ic-information-outline"></span>${hn}</p>`);
@@ -322,8 +323,11 @@ async function search() {
   // はじめに選ぶタブ: 寄り道して、診察が 15 分以上のびても間に合うもの
   const safe = r.opts.findIndex((o) => o.kind === "spot" && (o.slack || 0) >= 15 * 60);
   const first = r.opts.findIndex((o) => o.kind === "spot");
+  await splitMap(true);
   selectBack(safe >= 0 ? safe : Math.max(0, first));
   fitCoords(S.coords);
+  $("go").classList.remove("busy");
+  $("res").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 // 候補をタブで切り替える（ナビタイムの検索結果のように）。タブには立ち寄る場所の種類と、そこで過ごす長さ
 const SHORT = { "ドラッグストア・薬局": "薬局", "公民館・市民センター": "公民館", "ファストフード": "ファスト<wbr>フード" };
@@ -341,6 +345,8 @@ function selectBack(i) {
   if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
   $("back-body").innerHTML = panel(S.backSel);
   drawTrace();
+  fitCoords(S.coords);
+  fitNear();
 }
 function noneText(r, H) {
   if (r.reason === "noStop") return `${esc(H.name)}のまわり 800m に、かわまるのバス停がありません。`;
@@ -482,8 +488,7 @@ function chipsOf(items, opts) {
 // 結果の切り替え: form（条件がそろう前）／back（候補）
 function setView(v) {
   S.view = v;
-  $("v-back").hidden = v !== "back";
-  $("v-empty").hidden = v !== "form";
+  $("res").hidden = v !== "back";
 }
 
 // ------------------------------------------------------------------ 地図の部品
@@ -529,9 +534,11 @@ const KEEP = new Set(["background", "park", "water", "waterway",
   "highway_minor", "highway_major_casing", "highway_major_inner", "highway_major_subtle",
   "highway_motorway_casing", "highway_motorway_inner", "highway_motorway_subtle", "railway",
   "label_city", "label_town"]);
-async function baseStyle() {
+// 右の地図（寄り道のまわりの拡大）には、建物・小道・道の名前も出す
+const KEEP_NEAR = new Set(["building", "highway_path", "railway_dashline", "highway-name-minor", "highway-name-major"]);
+async function baseStyle(near) {
   const st = await (await fetch("https://tiles.openfreemap.org/styles/positron")).json();
-  st.layers = st.layers.filter((l) => KEEP.has(l.id)).map((l) => {
+  st.layers = st.layers.filter((l) => KEEP.has(l.id) || (near && KEEP_NEAR.has(l.id))).map((l) => {
     if (l.type === "symbol") {
       l.layout = Object.assign({}, l.layout, { "text-field": ["coalesce", ["get", "name:ja"], ["get", "name"]] });
       l.paint = Object.assign({}, l.paint, { "text-color": "#8a939b", "text-halo-color": "#fff", "text-halo-width": 1.5 });
@@ -543,9 +550,10 @@ async function baseStyle() {
 }
 
 // ------------------------------------------------------------------ 地図
-let map, popup;
+let map, map2, popup;   // map: 経路の全体（検索の前は 1 枚だけ）／map2: 寄り道のまわりの拡大（検索したら右に出す）
 function drawTrace() {
   if (!map || !map.getSource("route")) return;
+  const near = [];   // 右の地図に収める点: 病院から乗り場までの歩き・寄り道の場所
   const F = [], marks = [];
   const shown = [];
   if (S.view === "back" && S.backSel) shown.push([S.backSel, "back"]);
@@ -553,15 +561,17 @@ function drawTrace() {
     const line = (c, kind, extra = {}) => c.length > 1 && F.push({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: Object.assign({ kind, leg }, extra) });
     for (const b of o.legs) line(busPath(b.g, b.plan, b.r), "bus");
     for (const s of o.steps) {
-      if (s.type === "walk" && s.sec > 0) line(walkPath(s.from, s.to), "walk");
+      if (s.type === "walk" && s.sec > 0) { const c = walkPath(s.from, s.to); line(c, "walk"); if (o.kind !== "walkonly" && o.kind !== "walkfar") near.push(...c); }
+      if (s.type === "stay") near.push([s.spot.lon, s.spot.lat]);
       if (s.type === "stay") marks.push(pt([s.spot.lon, s.spot.lat], { icon: "pin-" + s.spot.group, label: s.spot.name || s.spot.label }));
     }
   }
   if (S.stop) marks.push(pt(xy(S.stop), { icon: "pin-home", label: stopName(S.stop) }));
   if (S.hosp) marks.push(pt(xy("h" + S.hosp), { icon: "pin-hosp", label: medOf(S.hosp).name }));
   S.coords = F.flatMap((f) => f.geometry.coordinates).concat(marks.map((m) => m.geometry.coordinates));
-  map.getSource("route").setData(fc(F));
-  map.getSource("marks").setData(fc(marks));
+  if (S.hosp) near.push(xy("h" + S.hosp));
+  S.near = near;
+  for (const m of [map, map2]) if (m && m.getSource("route")) { m.getSource("route").setData(fc(F)); m.getSource("marks").setData(fc(marks)); }
   legend(shown);
 }
 function mapPad(p) {
@@ -572,10 +582,23 @@ function mapPad(p) {
   const bottom = Math.max(p + 40, h - lg.offsetTop + 24);
   return { top, bottom, left: p, right: p + 50 };
 }
+const bbox = (cs) => { const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]); return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]; };
 function fitCoords(cs, maxZoom = 15.5) {
   if (!map || !cs || !cs.length) return;
-  const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]);
-  map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: mapPad(60), maxZoom, duration: 700 });
+  map.fitBounds(bbox(cs), { padding: mapPad(60), maxZoom, duration: 700 });
+}
+// 右の地図: 寄り道の場所と、病院・乗り場までの歩く道が大きく見えるように
+function fitNear() {
+  if (!map2 || !S.near || !S.near.length) return;
+  const small = window.innerWidth <= 900;
+  map2.fitBounds(bbox(S.near), { padding: small ? 40 : { top: 70, bottom: 100, left: 60, right: 70 }, maxZoom: 17.5, duration: 700 });
+}
+// 地図を左右に分ける（検索したとき）／1 枚にもどす（条件を変えたとき）
+async function splitMap(on) {
+  $("mapwrap").classList.toggle("split", on);
+  map.resize();
+  if (on && !map2) { map2 = await buildMap("map2", { near: true }); window.map2 = map2; }
+  if (map2) map2.resize();
 }
 const SW = {
   bus: (c) => `<span class="sw bus" style="--c:${c}"></span>`,
@@ -634,9 +657,9 @@ function stopPopup(id) {
     <div class="pp-name">${esc(stopName(id))}</div>
     <button type="button" class="pp-btn go" data-s="${id}">家の近くのバス停に登録する</button></div>`;
 }
-function openPopup(lngLat, html) {
+function openPopup(m, lngLat, html) {
   if (popup) popup.remove();
-  popup = new maplibregl.Popup({ maxWidth: "300px", offset: 14 }).setLngLat(lngLat).setHTML(html).addTo(map);
+  popup = new maplibregl.Popup({ maxWidth: "300px", offset: 14 }).setLngLat(lngLat).setHTML(html).addTo(m);
   const el = popup.getElement();
   el.querySelectorAll(".pp-btn").forEach((b) => b.onclick = () => {
     if (b.dataset.h) setHosp(b.dataset.h); else setStop(b.dataset.s);
@@ -644,54 +667,55 @@ function openPopup(lngLat, html) {
   });
 }
 
-async function initMap() {
+// 地図をつくる。左（経路の全体）と右（寄り道のまわりの拡大）の 2 枚で同じ部品を使う
+async function buildMap(container, opt = {}) {
   const d = S.data;
-  map = new maplibregl.Map({ container: "map", style: await baseStyle(), center: [139.47, 35.9], zoom: 12, attributionControl: false });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-  map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution:
+  const m = new maplibregl.Map({ container, style: await baseStyle(!!opt.near), center: [139.47, 35.9], zoom: 12, attributionControl: false });
+  m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  m.addControl(new maplibregl.AttributionControl({ compact: !!opt.compact, customAttribution:
     `データ: <a href="https://ckan.odpt.org/" target="_blank" rel="noopener">公共交通オープンデータセンター</a>・医療情報ネット ほか／<a href="about.html">出典の詳細</a>` }), "bottom-right");
-  await new Promise((r) => map.on("load", r));
-  map.addImage("pin-home", await pin("home-variant", "#343a40"));
-  map.addImage("pin-hosp", await pin("hospital-building", "#c92a2a"));
-  for (const g of Object.keys(GROUP_ICON)) map.addImage("pin-" + g, await pin(GROUP_ICON[g], GROUP_COLOR[g]));
-  map.addImage("hosp", await icon("hospital-building", "#fff", "#e03131", 32));
-  for (const g of Object.keys(d.districts)) map.addImage("stop-" + g, await stopIcon(COLORS[g]));
-  for (const s of d.spots) if (!map.hasImage("k-" + s.kind)) map.addImage("k-" + s.kind, await icon(KIND_ICON[s.kind] || "map-marker", "#fff", GROUP_COLOR[s.group], 30));
+  await new Promise((r) => m.on("load", r));
+  m.addImage("pin-home", await pin("home-variant", "#343a40"));
+  m.addImage("pin-hosp", await pin("hospital-building", "#c92a2a"));
+  for (const g of Object.keys(GROUP_ICON)) m.addImage("pin-" + g, await pin(GROUP_ICON[g], GROUP_COLOR[g]));
+  m.addImage("hosp", await icon("hospital-building", "#fff", "#e03131", 32));
+  for (const g of Object.keys(d.districts)) m.addImage("stop-" + g, await stopIcon(COLORS[g]));
+  for (const s of d.spots) if (!m.hasImage("k-" + s.kind)) m.addImage("k-" + s.kind, await icon(KIND_ICON[s.kind] || "map-marker", "#fff", GROUP_COLOR[s.group], 30));
 
   // かわまるの地区 1〜3 と市中心部（市の紹介ページの区域図を、町丁の境界で組み立てたもの）
   const AREA_COLOR = Object.assign({ c: "#adb5bd" }, COLORS);
   const area = fc((S.area ? S.area.features : []).filter((f) => f.properties.g === G));   // 地区2 だけ
   for (const f of area.features) f.properties.color = AREA_COLOR[f.properties.g];
-  map.addSource("area", { type: "geojson", data: area });
-  map.addLayer({ id: "area-f", type: "fill", source: "area", paint: { "fill-color": ["get", "color"], "fill-opacity": ["match", ["get", "g"], "c", 0.18, 0.07] } });
-  map.addLayer({ id: "area-l", type: "line", source: "area", paint: { "line-color": ["get", "color"], "line-width": 2, "line-opacity": 0.8 } });
+  m.addSource("area", { type: "geojson", data: area });
+  m.addLayer({ id: "area-f", type: "fill", source: "area", paint: { "fill-color": ["get", "color"], "fill-opacity": ["match", ["get", "g"], "c", 0.18, 0.07] } });
+  m.addLayer({ id: "area-l", type: "line", source: "area", paint: { "line-color": ["get", "color"], "line-width": 2, "line-opacity": 0.8 } });
   const label = (f) => {   // いちばん大きい輪の点の平均（名前を置く場所）
     const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
     const ring = polys.map((p) => p[0]).sort((a, b) => b.length - a.length)[0];
     return [ring.reduce((a, c) => a + c[0], 0) / ring.length, ring.reduce((a, c) => a + c[1], 0) / ring.length];
   };
-  map.addSource("area-name", { type: "geojson", data: fc(area.features.map((f) => pt(label(f), {
+  m.addSource("area-name", { type: "geojson", data: fc(area.features.map((f) => pt(label(f), {
     name: f.properties.g === "c" ? "市中心部" : S.data.districts[f.properties.g].name, color: f.properties.color }))) });
-  map.addLayer({ id: "area-name", type: "symbol", source: "area-name", maxzoom: 13.5, layout: { "text-field": ["get", "name"], "text-size": 15, "text-font": ["Noto Sans Bold"], "text-allow-overlap": true, "text-ignore-placement": true },
+  m.addLayer({ id: "area-name", type: "symbol", source: "area-name", maxzoom: 13.5, layout: { "text-field": ["get", "name"], "text-size": 15, "text-font": ["Noto Sans Bold"], "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": ["get", "color"], "text-halo-color": "#fff", "text-halo-width": 2 } });
 
   // 寄り道のスポット（はじめは出さない）
-  map.addSource("spots", { type: "geojson", data: fc(d.spots.map((s, i) => pt([s.lon, s.lat], { icon: "k-" + s.kind, name: s.name || s.label, label: s.label, g: S.spotG[i] })).filter((f) => f.properties.g === G)) });
-  map.addLayer({ id: "spots", type: "symbol", source: "spots", layout: { visibility: "none",
+  m.addSource("spots", { type: "geojson", data: fc(d.spots.map((s, i) => pt([s.lon, s.lat], { icon: "k-" + s.kind, name: s.name || s.label, label: s.label, g: S.spotG[i] })).filter((f) => f.properties.g === G)) });
+  m.addLayer({ id: "spots", type: "symbol", source: "spots", layout: { visibility: "none",
     "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 16, 0.75], "icon-allow-overlap": true,
     "text-field": ["step", ["zoom"], "", 15.5, ["get", "name"]], "text-size": 10, "text-offset": [0, 1.3], "text-anchor": "top", "text-font": ["Noto Sans Regular"], "text-optional": true },
     paint: { "text-color": "#495057", "text-halo-color": "#fff", "text-halo-width": 1.2 } });
   // かわまるのバス停（全部）
   const stopF = [];
   for (const s of d.districts[G].stops) stopF.push(pt([d.stops[s].lon, d.stops[s].lat], { id: s, g: G, name: d.stops[s].name }));
-  map.addSource("stops", { type: "geojson", data: fc(stopF) });
-  map.addLayer({ id: "stops", type: "symbol", source: "stops", layout: {
+  m.addSource("stops", { type: "geojson", data: fc(stopF) });
+  m.addLayer({ id: "stops", type: "symbol", source: "stops", layout: {
     "icon-image": ["concat", "stop-", ["get", "g"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.35, 15, 0.75], "icon-allow-overlap": true,
     "text-field": ["step", ["zoom"], "", 15, ["get", "name"]], "text-size": 10.5, "text-offset": [0, 1.1], "text-anchor": "top", "text-font": ["Noto Sans Regular"], "text-optional": true },
     paint: { "text-color": "#343a40", "text-halo-color": "#fff", "text-halo-width": 1.3 } });
   // 病院・診療所（医療情報ネット）
-  map.addSource("hosps", { type: "geojson", data: fc(S.med.list.filter((x) => x.g === G).map((x) => pt([x.lon, x.lat], { id: x.id, name: x.name, kind: x.kind, g: x.g }))) });
-  map.addLayer({ id: "hosps", type: "symbol", source: "hosps", layout: {
+  m.addSource("hosps", { type: "geojson", data: fc(S.med.list.filter((x) => x.g === G).map((x) => pt([x.lon, x.lat], { id: x.id, name: x.name, kind: x.kind, g: x.g }))) });
+  m.addLayer({ id: "hosps", type: "symbol", source: "hosps", layout: {
     "icon-image": "hosp",
     "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.45, 15, 0.85], "icon-allow-overlap": true,
     "text-field": ["step", ["zoom"], "", 14, ["get", "name"]], "text-size": 11, "text-offset": [0, 1.2], "text-anchor": "top", "text-font": ["Noto Sans Regular"], "text-optional": true },
@@ -699,20 +723,20 @@ async function initMap() {
 
   // 経路。乗り物ごとに描き分ける
   //   デマンドバス: 白いふちの太い線＋進む向きの矢印 ／ 歩き: 小さな三角を並べる
-  map.addImage("bus-arrow", await (async () => {
+  m.addImage("bus-arrow", await (async () => {
     const img = await svgImg("play", "#fff", 28);
     const c = document.createElement("canvas"); c.width = c.height = 28;
     c.getContext("2d").drawImage(img, 0, 0, 28, 28);
     return c.getContext("2d").getImageData(0, 0, 28, 28);
   })());
-  map.addSource("route", { type: "geojson", data: fc([]) });
+  m.addSource("route", { type: "geojson", data: fc([]) });
   const legColor = ME;
   const isK = (k) => ["==", ["get", "kind"], k];
-  map.addLayer({ id: "route-bus-case", type: "line", source: "route", filter: isK("bus"),
+  m.addLayer({ id: "route-bus-case", type: "line", source: "route", filter: isK("bus"),
     layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 13 } });
-  map.addLayer({ id: "route-bus", type: "line", source: "route", filter: isK("bus"),
+  m.addLayer({ id: "route-bus", type: "line", source: "route", filter: isK("bus"),
     layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": legColor, "line-width": 8 } });
-  map.addLayer({ id: "route-arrow", type: "symbol", source: "route", filter: isK("bus"),
+  m.addLayer({ id: "route-arrow", type: "symbol", source: "route", filter: isK("bus"),
     layout: { "symbol-placement": "line", "symbol-spacing": 54, "icon-image": "bus-arrow", "icon-size": 0.8,
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } });
   // 歩き: 細いうすい線の上に、小さな三角（▶）を並べて向きを示す（動かさない）
@@ -720,41 +744,39 @@ async function initMap() {
     const img = await svgImg("play", c, 20);
     const cv = document.createElement("canvas"); cv.width = cv.height = 20;
     cv.getContext("2d").drawImage(img, 0, 0, 20, 20);
-    map.addImage("walk-" + leg, cv.getContext("2d").getImageData(0, 0, 20, 20));
+    m.addImage("walk-" + leg, cv.getContext("2d").getImageData(0, 0, 20, 20));
   }
   const walkOff = 3;
-  map.addLayer({ id: "route-walk", type: "line", source: "route", filter: isK("walk"),
+  m.addLayer({ id: "route-walk", type: "line", source: "route", filter: isK("walk"),
     layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": legColor, "line-width": 2, "line-opacity": 0.45, "line-offset": walkOff } });
-  map.addLayer({ id: "route-walk-arrow", type: "symbol", source: "route", filter: isK("walk"),
+  m.addLayer({ id: "route-walk-arrow", type: "symbol", source: "route", filter: isK("walk"),
     layout: { "symbol-placement": "line", "symbol-spacing": 14, "icon-image": ["concat", "walk-", ["get", "leg"]], "icon-size": 0.75,
       "icon-offset": [0, 4],
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } });
 
-  map.addSource("marks", { type: "geojson", data: fc([]) });
-  map.addLayer({ id: "marks", type: "symbol", source: "marks", layout: {
+  m.addSource("marks", { type: "geojson", data: fc([]) });
+  m.addLayer({ id: "marks", type: "symbol", source: "marks", layout: {
     "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-size": 0.85, "icon-allow-overlap": true,
     "text-field": ["get", "label"], "text-size": 12, "text-anchor": "top", "text-offset": [0, 0.3], "text-font": ["Noto Sans Bold"], "text-allow-overlap": false, "text-optional": true },
     paint: { "text-color": "#212529", "text-halo-color": "#fff", "text-halo-width": 1.8 } });
 
-  map.moveLayer("area-name");
-  const vis = (ids, on) => ids.forEach((id) => map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
-  $("ly-stops").onchange = (e) => vis(["stops"], e.target.checked);
-  $("ly-hosps").onchange = (e) => vis(["hosps"], e.target.checked);
-  $("ly-spots").onchange = (e) => vis(["spots"], e.target.checked);
+  m.moveLayer("area-name");
+  for (const id of ["stops", "hosps", "spots"]) m.setLayoutProperty(id, "visibility", $("ly-" + id).checked ? "visible" : "none");
 
-  map.on("click", "hosps", (e) => { const f = e.features[0]; openPopup(f.geometry.coordinates, hospPopup(medOf(f.properties.id))); });
-  map.on("click", "stops", (e) => {
-    if (map.queryRenderedFeatures(e.point, { layers: ["hosps"] }).length) return;
-    const f = e.features[0]; openPopup(f.geometry.coordinates, stopPopup(f.properties.id));
+  m.on("click", "hosps", (e) => { const f = e.features[0]; openPopup(m, f.geometry.coordinates, hospPopup(medOf(f.properties.id))); });
+  m.on("click", "stops", (e) => {
+    if (m.queryRenderedFeatures(e.point, { layers: ["hosps"] }).length) return;
+    const f = e.features[0]; openPopup(m, f.geometry.coordinates, stopPopup(f.properties.id));
   });
-  map.on("click", "spots", (e) => {
-    if (map.queryRenderedFeatures(e.point, { layers: ["hosps", "stops"] }).length) return;
-    const f = e.features[0]; openPopup(f.geometry.coordinates, `<div class="pp"><div class="pp-kind">${esc(f.properties.label)}</div><div class="pp-name">${esc(f.properties.name)}</div><div class="pp-src">出典: OpenStreetMap</div></div>`);
+  m.on("click", "spots", (e) => {
+    if (m.queryRenderedFeatures(e.point, { layers: ["hosps", "stops"] }).length) return;
+    const f = e.features[0]; openPopup(m, f.geometry.coordinates, `<div class="pp"><div class="pp-kind">${esc(f.properties.label)}</div><div class="pp-name">${esc(f.properties.name)}</div><div class="pp-src">出典: OpenStreetMap</div></div>`);
   });
   for (const l of ["hosps", "stops", "spots"]) {
-    map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer");
-    map.on("mouseleave", l, () => map.getCanvas().style.cursor = "");
+    m.on("mouseenter", l, () => m.getCanvas().style.cursor = "pointer");
+    m.on("mouseleave", l, () => m.getCanvas().style.cursor = "");
   }
+  return m;
 }
 
 async function main() {
@@ -774,9 +796,15 @@ async function main() {
   $("time").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "time" ? openPop("time") : closePop();
   $("pop-close").onclick = closePop;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
-  setDefault();   // はじめから条件を入れておく
+  $("form").onsubmit = (e) => { e.preventDefault(); search(); };
+  // 表示の切り替えは、左右の地図の両方に
+  for (const id of ["stops", "hosps", "spots"]) $("ly-" + id).onchange = (e) => {
+    for (const m of [map, map2]) if (m) m.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
+  };
+  setDefault();   // はじめから条件を入れておく（結果は「検索」を押してから）
+  setView("form");
   syncForm();
-  await initMap();
+  map = await buildMap("map");
   drawTrace();
   fitCoords(S.coords);
   window.S = S; window.map = map; window.trip = trip; window.READY = true;

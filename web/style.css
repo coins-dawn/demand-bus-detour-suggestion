@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans J
 .app { position: relative; height: 100vh; --gap: 12px; --w1: 380px; --float: 12px; }
 .pane { position: absolute; top: 0; bottom: 0; left: 0; width: var(--w1); z-index: 2; overflow-y: auto; padding: 0 14px 20px; background: #fff9f2; border-right: 1px solid #f0dfcc; box-shadow: 2px 0 12px rgba(0,0,0,.08); }
 /* ペインの一番上: サービスの名前と「このサービスについて」 */
-.brand { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 -14px 14px; padding: 14px 14px 12px; background: #fff1e0; border-bottom: 1px solid #f0dfcc; }
+.brand { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 -14px 14px; padding: 14px 14px 12px; background: #fff1e0; border-bottom: 1px solid #f0dfcc; }
 .brand h1 { font-size: 18px; margin: 0; line-height: 1.35; }
 .brand h1 a { color: var(--brand-dark); text-decoration: none; display: inline-flex; align-items: center; }
 .brand h1 a::before { content: ""; display: inline-block; flex: none; width: 24px; height: 24px; margin-right: 6px; background: var(--brand);
@@ -35,6 +35,24 @@ html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans J
 .pane-h.res-h { margin: 22px -14px 10px; padding: 18px 16px 0; border-top: 1px solid #f0dfcc; }
 .mapwrap { position: absolute; top: 0; bottom: 0; right: 0; left: var(--w1); z-index: 1; }
 #map { position: absolute; inset: 0; }
+/* 検索したら地図を左右に分ける: 左＝経路の全体、右＝寄り道のまわりの拡大 */
+#map2 { position: absolute; top: 0; bottom: 0; right: 0; left: 50%; display: none; border-left: 3px solid #fff; box-shadow: -1px 0 0 var(--line); }
+.mapwrap.split #map { right: 50%; }
+.mapwrap.split #map2 { display: block; }
+.map-cap { display: none; position: absolute; top: 12px; z-index: 2; transform: translateX(-50%); align-items: center; gap: 4px; padding: 4px 12px; border-radius: 99px;
+  background: rgba(33,37,41,.82); color: #fff; font-size: 12.5px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+.map-cap .ic { width: 15px; height: 15px; }
+.map-cap.c1 { left: 25%; } .map-cap.c2 { left: 75%; }
+.mapwrap.split .map-cap { display: inline-flex; }
+.mapwrap.split .map-cap.c1 { left: calc(25% + 60px); }
+.mapwrap.split #map .maplibregl-ctrl-attrib { display: none; }   /* 出典は右の地図に出す */
+/* 検索ボタン */
+.go-btn { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; padding: 10px; border: 0; border-radius: 10px;
+  background: var(--brand); color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .2em; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.12); }
+.go-btn .ic { width: 20px; height: 20px; }
+.go-btn:hover { filter: brightness(1.06); }
+.go-btn:disabled { background: #ced4da; cursor: default; box-shadow: none; }
+.go-btn.busy { opacity: .7; cursor: progress; }
 /* 条件の欄: 左にアイコン、短い名前、入力 */
 .cond .fld { display: grid; grid-template-columns: 22px 30px 1fr; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; color: var(--sub); }
 .cond .fld .lb { font-weight: 700; }
@@ -49,14 +67,7 @@ html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans J
 .cond .fld.wide .lb { grid-column: 2 / 4; }
 .cond .fld.wide .pick, .cond .fld.wide select { grid-column: 3; }
 /* 結果の見出し: 病院 → 家、診察が終わる時刻 */
-.res-sum { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; font-size: 13px; }
-.res-sum .rs-route { display: flex; align-items: center; gap: 6px; line-height: 1.6; }
-.res-sum .rs-route .ic { width: 16px; height: 16px; color: #c92a2a; }
-.res-sum .rs-route + .rs-route .ic { color: #343a40; }
-.res-sum .rs-t { margin-top: 4px; padding-top: 6px; border-top: 1px solid #f1f3f5; color: var(--sub); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-.res-sum .rs-t b { font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.res-sum .rs-t span { font-size: 12px; }
-#v-back[hidden], #v-empty[hidden] { display: none; }
+#res[hidden] { display: none; }
 
 h2 { font-size: 16px; margin: 18px 0 4px; display: flex; align-items: center; gap: 6px; }
 .sub { font-size: 12px; color: var(--sub); margin: 0 0 8px; line-height: 1.5; }
@@ -354,3 +365,13 @@ form select:invalid, form select.empty { color: #868e96; }
 .ic-bread-slice { --m: url(icons/bread-slice.svg); }
 .ic-tree { --m: url(icons/tree.svg); }
 .ic-library { --m: url(icons/library.svg); }
+
+@media (max-width: 900px) {
+  .mapwrap.split { height: 120vh; }
+  .mapwrap.split #map { right: 0; bottom: 50%; }
+  #map2 { left: 0; top: 50%; border-left: 0; border-top: 3px solid #fff; box-shadow: 0 -1px 0 var(--line); }
+  .map-cap.c1, .mapwrap.split .map-cap.c1 { left: 50%; top: auto; bottom: calc(50% + 10px); }
+  .map-cap.c2 { left: 50%; top: calc(50% + 12px); }
+}
+.ic-magnify { --m: url(icons/magnify.svg); }
+.ic-magnify-plus-outline { --m: url(icons/magnify-plus-outline.svg); }
