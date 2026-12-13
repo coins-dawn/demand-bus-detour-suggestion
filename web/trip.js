@@ -464,6 +464,7 @@
 
     // ---------------------------------------------------------------- 帰り
     // 帰り。opt.plans: 行きの予約を入れた車の予定（地区ごと）。opt.buffer: 診察がのびても間に合うように 1 時間まで遅い便も出す
+    //   opt.group: 寄り道のジャンル（rest／errand／sit）。指定すると、そのジャンルの場所だけを、種類を 4 つまで出す
     back(hid, O, T, opt = {}) {
       const keep = this.plans;
       if (opt.plans) this.plans = Object.assign({}, this.plans, opt.plans);
@@ -472,7 +473,7 @@
         const res = { dir: "back", O, hid, T, g, gh, opts: [] };
         const dOH = this.walkM(O, hk);
         if (dOH <= WALK_ONLY_M) res.opts.push(this.walkOnly(hk, O, T, "back"));
-        if (g === gh) res.opts.push(...this.backDemand(H, O, T, !!opt.buffer));
+        if (g === gh) res.opts.push(...this.backDemand(H, O, T, !!opt.buffer, opt.group));
         else res.opts.push(...this.backRail(H, O, T), ...this.backBorder(H, O, T));
         res.mode = g === gh ? "demand" : "rail";
         if (!res.opts.some((o) => o.kind !== "walkonly")) {
@@ -484,7 +485,7 @@
         return res;
       } finally { this.plans = keep; }
     }
-    backDemand(H, O, T, buffer) {
+    backDemand(H, O, T, buffer, group) {
       const g = H.g, P = this.P[g], plan = this.plans[g], hk = "h" + H.id;
       const res = [], late = [];
       for (const x of this.accOf(H)) {
@@ -525,7 +526,7 @@
           cands.push({ d, sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 0.5 * f.rest - (buffer ? 0.3 * (d.tp - now.tp) : -0.2 * (d.tp - now.tp)) });
         }
       }
-      for (const c of pick(cands)) {
+      for (const c of pick(group ? cands.filter((c) => c.sp.s.group === group) : cands, group ? 4 : 2)) {
         opts.push({ kind: "spot", group: c.sp.s.group, spot: c.sp, stay: c.stay, gap: c.d.tp - T, slack: slack(c.d), start: T, end: c.d.td, legs: [c.d],
           steps: [this.sHospOut(H, T), this.sWalk(hk, c.sp.key, T), this.sStay(c.sp, T + c.w1, c.stay), this.sWalk(c.sp.key, c.d.x, c.d.tp - c.w2 - c.rest),
             this.sWaitStop(c.d.x, c.d.tp - c.rest, c.d.tp), this.sBoard(c.d, c.d.y), this.sAlight(c.d, true)] });
@@ -693,8 +694,8 @@
     let pax = 0; for (const v of co.values()) pax += v;
     return pax ? { pax, stops: mid.size } : null;
   }
-  // まとまりごとに 2 つまで（種類が重ならないように）、短い順
-  function pick(cands) {
+  // まとまりごとに n 種類まで（種類が重ならないように）、短い順
+  function pick(cands, n = 2) {
     const out = [];
     cands.sort((p, q) => p.score - q.score);
     for (const g of Object.keys(GROUPS)) {
@@ -703,7 +704,7 @@
         if (c.sp.s.group !== g || kinds.has(c.sp.s.kind) || seen.has(c.sp.i)) continue;
         kinds.add(c.sp.s.kind); seen.add(c.sp.i);
         out.push(c);
-        if (kinds.size >= 2) break;
+        if (kinds.size >= n) break;
       }
     }
     return out;

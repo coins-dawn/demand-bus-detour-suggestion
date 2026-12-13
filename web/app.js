@@ -31,7 +31,7 @@ const HOLIDAYS = new Set(["20260720"]);
 const G = "2";   // かわまるの地区2 だけを扱う
 const S = {
   data: null, med: null, walk: { p: {}, c: {} }, geom: {}, line: new Map(), eng: {}, base: {}, stats: {},
-  g: G, stop: "", hosp: "", di: -1, E: null, back: null, backSel: null, view: "form",
+  g: G, stop: "", hosp: "", di: -1, E: null, genre: "", back: null, backSel: null, view: "form",
 };
 const day = () => S.data.days[S.di];
 const jdate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${y}年${m}月${d}日`; };
@@ -245,7 +245,7 @@ function syncForm() {
   $("from").innerHTML = `<option value="">バス停をえらぶ</option>` + stopsOf(G).map((s) => `<option value="${s}">${esc(stopName(s))}</option>`).join("");
   $("to").innerHTML = `<option value="">病院・診療所をえらぶ</option>` +
     S.med.list.filter((h) => h.g === G).map((h) => `<option value="${h.id}">${esc(h.name)}${h.kind === "病院" ? "（病院）" : ""}</option>`).join("");
-  $("from").value = S.stop; $("to").value = S.hosp;
+  $("from").value = S.stop; $("to").value = S.hosp; $("genre").value = S.genre;
   for (const id of ["from", "to"]) $(id).classList.toggle("empty", !$(id).value);
   const d = S.di >= 0 ? day() : null;
   $("date").textContent = d ? `${+d.date.slice(4, 6)}月${+d.date.slice(6)}日（${d.wd}）` : "えらぶ";
@@ -254,7 +254,7 @@ function syncForm() {
   $("time").classList.toggle("empty", S.E == null);
   hospWarn();
   // 検索ボタンはない: 条件がそろったら帰りの経路をさがす（変わっていなければ、さがし直さない）
-  const key = ready() ? [S.hosp, S.stop, S.di, S.E].join("|") : "";
+  const key = ready() ? [S.hosp, S.stop, S.di, S.E, S.genre].join("|") : "";
   if (key !== S.key) { S.key = key; if (key) search(); else clearResults(); }
 }
 const ready = () => !!(S.stop && S.hosp && S.di >= 0 && S.E != null);
@@ -300,8 +300,10 @@ async function search() {
   await loadDoor(G);   // バス停と病院のあいだの歩く道
   if (key !== S.key) return;   // 読んでいるあいだに条件が変わった
   const H = medOf(S.hosp), E = endT();
-  const r = S.back = trip.back(S.hosp, S.stop, E, { buffer: true });
-  r.opts = r.opts.filter((o) => o.kind !== "taxi");   // タクシーは出さない
+  const r = S.back = trip.back(S.hosp, S.stop, E, { buffer: true, group: S.genre || null });
+  // タブにするのは、寄り道の候補と「寄り道なし」（すぐ帰る・歩く）。タクシーと「病院で待って遅い便」は出さない
+  r.opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
+  r.opts = r.opts.filter((o) => o.kind === "spot").concat(r.opts.filter((o) => o.kind !== "spot"));   // 寄り道の候補を先に、「寄り道なし」は右端
   setView("back");
   $("back-sub").innerHTML = `<div class="rs-route"><span class="ic ic-hospital-building"></span><b>${esc(H.name)}</b></div>
     <div class="rs-route"><span class="ic ic-home-variant"></span><b>${esc(stopName(S.stop))}</b></div>
@@ -312,25 +314,32 @@ async function search() {
   else if (hospOther(H)) notes.push(`<p class="note-card warn"><span class="ic ic-information-outline"></span>${hospOther(H)}</p>`);
   if (r.none) notes.push(`<p class="note-card bad">${noneText(r, H)}</p>`);
   $("back-notes").innerHTML = notes.join("");
-  $("back-list").innerHTML = r.opts.map((o, i) => card(o, i)).join("");
-  $("back-list").querySelectorAll(".opt .acc-h").forEach((b) => b.onclick = () => selectBack(+b.parentNode.dataset.i, true));
-  // はじめに開く候補: 寄り道して、診察が 15 分以上のびても間に合うもの
+  if (!r.none && !r.opts.some((o) => o.kind === "spot"))
+    notes.push(`<p class="note-card"><span class="ic ic-information-outline"></span>${S.genre ? `${GROUPS[S.genre].label}で、` : ""}帰りの便を待つあいだに寄れる場所は見つかりませんでした。</p>`);
+  $("back-notes").innerHTML = notes.join("");
+  $("back-tabs").innerHTML = r.opts.map((o, i) => tabHtml(o, i)).join("");
+  $("back-tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => selectBack(+b.dataset.i));
+  // はじめに選ぶタブ: 寄り道して、診察が 15 分以上のびても間に合うもの
   const safe = r.opts.findIndex((o) => o.kind === "spot" && (o.slack || 0) >= 15 * 60);
-  const first = r.opts.findIndex((o) => o.kind !== "walkonly");
+  const first = r.opts.findIndex((o) => o.kind === "spot");
   selectBack(safe >= 0 ? safe : Math.max(0, first));
   fitCoords(S.coords);
 }
-// 候補を選ぶ（＝開く）。開いている候補をもう一度押したら閉じる（選んだまま）
-function openAcc(list, i, toggle) {
-  $(list).querySelectorAll(".opt").forEach((b) => {
-    const me = +b.dataset.i === i;
-    b.classList.toggle("sel", me);
-    b.classList.toggle("open", me && !(toggle && b.classList.contains("open")));
-  });
+// 候補をタブで切り替える（ナビタイムの検索結果のように）。タブには立ち寄る場所の種類と、そこで過ごす長さ
+const SHORT = { "ドラッグストア・薬局": "薬局", "公民館・市民センター": "公民館", "ファストフード": "ファスト<wbr>フード" };
+function tabHtml(o, i) {
+  let ic, t1, t2;
+  if (o.kind === "spot") { const sp = o.spot.s; ic = KIND_ICON[sp.kind]; t1 = SHORT[sp.label] || esc(sp.label); t2 = dur(o.stay); }
+  else if (o.kind === "direct") { ic = "home-variant"; t1 = "寄り道<wbr>なし"; t2 = "すぐ帰る"; }
+  else { ic = "walk"; t1 = "歩いて帰る"; t2 = `${mins(o.sec)}分`; }
+  return `<button type="button" class="tab ${o.kind === "spot" ? "g-" + o.group : ""}" data-i="${i}" role="tab"><span class="ic ic-${ic}"></span><span class="t1">${t1}</span><span class="t2">${t2}</span></button>`;
 }
-function selectBack(i, toggle) {
+function selectBack(i) {
   S.backSel = S.back.opts[i];
-  openAcc("back-list", i, toggle);
+  $("back-tabs").querySelectorAll(".tab").forEach((b) => { const on = +b.dataset.i === i; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  const sel = $("back-tabs").querySelector(".tab.on");
+  if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
+  $("back-body").innerHTML = panel(S.backSel);
   drawTrace();
 }
 function noneText(r, H) {
@@ -363,7 +372,7 @@ function hospWarn() {
   el.innerHTML = t ? `<span class="ic ic-information-outline"></span><span>${t}</span>` : "";
 }
 
-function card(o, i) {
+function panel(o) {
   let tag = "", ttl = "", note = "";
   const risk = o.slack != null ? (o.slack < 15 * 60 ? ` <span class="tag risk">診察がのびると乗り遅れる</span>` : ` <span class="tag safe">診察が ${dur(o.slack)} のびても間に合う</span>`) : "";
   switch (o.kind) {
@@ -396,10 +405,13 @@ function card(o, i) {
   }
   const items = routeItems([[o, ME]]);
   const t0 = o.steps[0].t, t1 = o.steps[o.steps.length - 1].t;
-  return `<div class="opt acc ${o.kind}" data-i="${i}">
-    <button type="button" class="acc-h"><span class="acc-arrow"></span>${tag}<div class="ttl">${ttl}</div>
-      <div class="acc-sum"><b>${fmt(t0)} → ${fmt(t1)}</b>（${dur(t1 - t0)}）<span class="rt-chips">${chipsOf(items)}</span></div></button>
-    <div class="acc-b">${note}${rtHtml(items)}</div></div>`;
+  return `<div class="tp-head">
+      <div class="tp-time">${fmt(t0)} <span class="ar">→</span> ${fmt(t1)} <span class="tp-dur">(${dur(t1 - t0)})</span></div>
+      <div class="tp-ttl">${ttl}</div>
+      <div class="tp-tags">${tag}</div>
+      <div class="rt-chips">${chipsOf(items)}</div>
+      ${note}</div>
+    ${rtHtml(items)}`;
 }
 
 // 経路（病院 → 家）を、乗換案内の結果のような縦の時系列で出す
@@ -756,6 +768,8 @@ async function main() {
   S.spotG = S.data.spots.map(spotDistrict);
   $("from").onchange = () => setStop($("from").value);
   $("to").onchange = () => setHosp($("to").value);
+  $("genre").innerHTML = `<option value="">すべて</option>` + Object.entries(GROUPS).map(([k, x]) => `<option value="${k}">${x.label}</option>`).join("");
+  $("genre").onchange = () => { S.genre = $("genre").value; syncForm(); };
   $("date").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "date" ? openPop("date") : closePop();
   $("time").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "time" ? openPop("time") : closePop();
   $("pop-close").onclick = closePop;
