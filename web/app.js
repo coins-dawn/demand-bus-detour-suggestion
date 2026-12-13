@@ -609,8 +609,9 @@ function legend(shown) {
   const rows = [];
   if (shown.length) {
     const has = (t) => shown.some(([o]) => o.steps.some((s) => s.type === t));
-    if (has("board")) rows.push(`<div>${SW.bus(ME)}かわまる（› が進む向き）</div>`);
-    if (has("walk")) rows.push(`<div>${SW.walk(ME)}歩く（▸ が進む向き）</div>`);
+    if (has("board")) rows.push(`<div>${SW.bus(ME)}かわまる</div>`);
+    if (has("walk")) rows.push(`<div>${SW.walk(ME)}歩く</div>`);
+    rows.push(`<div class="sub">線は進む向きに流れます</div>`);
   } else {
     rows.push(`<div><span class="lg-stop" style="background:${COLORS[G]}"></span>かわまるのバス停（${esc(S.data.districts[G].name)}）</div>`);
     rows.push(`<div><span class="lg-dot" style="background:#e03131"></span>病院・診療所</div>`);
@@ -668,6 +669,31 @@ function openPopup(m, lngLat, html) {
   });
 }
 
+// 線を流す: 破線の模様を少しずつ進む向きへずらした列を用意しておき、順に差し替える
+//   L: 線の長さ、G: すきま（どちらも線の太さを 1 とした長さ）、n: 一巡りのこま数
+function dashSeq(L, G, n) {
+  const P = L + G, out = [];
+  for (let i = 0; i < n; i++) {
+    const s = P * i / n;
+    out.push(s + L <= P ? [0, s, L, P - s - L] : [s + L - P, P - L, P - s, 0]);
+  }
+  return out;
+}
+const DASH = { bus: dashSeq(2, 4.5, 16), walk: dashSeq(1.4, 1.2, 10) };
+const OFF = { bus: -5, walk: -4 };   // 進む向きの左へ（px）
+const FLOW_MS = { bus: 60, walk: 80 };   // 1 こまの長さ
+function flow(t) {
+  const fb = Math.floor(t / FLOW_MS.bus) % DASH.bus.length, fw = Math.floor(t / FLOW_MS.walk) % DASH.walk.length;
+  if (fb !== flow.b || fw !== flow.w) {
+    flow.b = fb; flow.w = fw;
+    for (const m of [map, map2]) if (m && m.getLayer("route-bus-flow") && S.backSel) {
+      m.setPaintProperty("route-bus-flow", "line-dasharray", DASH.bus[fb]);
+      m.setPaintProperty("route-walk", "line-dasharray", DASH.walk[fw]);
+    }
+  }
+  requestAnimationFrame(flow);
+}
+
 // 地図をつくる。左（経路の全体）と右（寄り道のまわりの拡大）の 2 枚で同じ部品を使う
 async function buildMap(container, opt = {}) {
   const d = S.data;
@@ -722,38 +748,21 @@ async function buildMap(container, opt = {}) {
     "text-field": ["step", ["zoom"], "", 14, ["get", "name"]], "text-size": 11, "text-offset": [0, 1.2], "text-anchor": "top", "text-font": ["Noto Sans Regular"], "text-optional": true },
     paint: { "text-color": "#c92a2a", "text-halo-color": "#fff", "text-halo-width": 1.4 } });
 
-  // 経路。乗り物ごとに描き分ける
-  //   デマンドバス: 白いふちの太い線＋進む向きの矢印 ／ 歩き: 小さな三角を並べる
-  m.addImage("bus-arrow", await (async () => {
-    const img = await svgImg("play", "#fff", 28);
-    const c = document.createElement("canvas"); c.width = c.height = 28;
-    c.getContext("2d").drawImage(img, 0, 0, 28, 28);
-    return c.getContext("2d").getImageData(0, 0, 28, 28);
-  })());
+  // 経路。乗り物ごとに描き分け、進む向きに流れるように動かす（flow() で破線の位置をずらす）
+  //   デマンドバス: 白いふちのオレンジの実線＋その上を流れる白い光 ／ 歩き: オレンジの点線が流れる
+  //   線は進む向きの左に少しずらす（左側通行）。同じ道を行って戻るとき、行きと帰りの線が左右に分かれる
   m.addSource("route", { type: "geojson", data: fc([]) });
-  const legColor = ME;
   const isK = (k) => ["==", ["get", "kind"], k];
   m.addLayer({ id: "route-bus-case", type: "line", source: "route", filter: isK("bus"),
-    layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 13 } });
+    layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 13, "line-offset": OFF.bus } });
   m.addLayer({ id: "route-bus", type: "line", source: "route", filter: isK("bus"),
-    layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": legColor, "line-width": 8 } });
-  m.addLayer({ id: "route-arrow", type: "symbol", source: "route", filter: isK("bus"),
-    layout: { "symbol-placement": "line", "symbol-spacing": 54, "icon-image": "bus-arrow", "icon-size": 0.8,
-      "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } });
-  // 歩き: 細いうすい線の上に、小さな三角（▶）を並べて向きを示す（動かさない）
-  for (const [leg, c] of [["back", ME]]) {
-    const img = await svgImg("play", c, 20);
-    const cv = document.createElement("canvas"); cv.width = cv.height = 20;
-    cv.getContext("2d").drawImage(img, 0, 0, 20, 20);
-    m.addImage("walk-" + leg, cv.getContext("2d").getImageData(0, 0, 20, 20));
-  }
-  const walkOff = 3;
+    layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ME, "line-width": 8, "line-offset": OFF.bus } });
+  m.addLayer({ id: "route-bus-flow", type: "line", source: "route", filter: isK("bus"),
+    layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#fff", "line-opacity": 0.75, "line-width": 3.5, "line-offset": OFF.bus, "line-dasharray": DASH.bus[0] } });
+  m.addLayer({ id: "route-walk-case", type: "line", source: "route", filter: isK("walk"),
+    layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-opacity": 0.85, "line-width": 7, "line-offset": OFF.walk } });
   m.addLayer({ id: "route-walk", type: "line", source: "route", filter: isK("walk"),
-    layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": legColor, "line-width": 2, "line-opacity": 0.45, "line-offset": walkOff } });
-  m.addLayer({ id: "route-walk-arrow", type: "symbol", source: "route", filter: isK("walk"),
-    layout: { "symbol-placement": "line", "symbol-spacing": 14, "icon-image": ["concat", "walk-", ["get", "leg"]], "icon-size": 0.75,
-      "icon-offset": [0, 4],
-      "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } });
+    layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ME, "line-width": 3.5, "line-offset": OFF.walk, "line-dasharray": DASH.walk[0] } });
 
   m.addSource("marks", { type: "geojson", data: fc([]) });
   m.addLayer({ id: "marks", type: "symbol", source: "marks", layout: {
@@ -806,6 +815,7 @@ async function main() {
   setView("form");
   syncForm();
   map = await buildMap("map");
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(flow);   // 動きを減らす設定なら、線は止めておく
   drawTrace();
   fitCoords(S.coords);
   window.S = S; window.map = map; window.trip = trip; window.READY = true;

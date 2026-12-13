@@ -285,14 +285,16 @@ form select:invalid, form select.empty { color: #868e96; }
 .layers input, .pane input { accent-color: var(--brand); }
 .pop .cal .day.sel, .tbtn.sel { outline-color: var(--brand-dark); }
 
-/* 乗り物ごとの線（凡例と時系列）: かわまる＝白いふちの太線と矢印／電車＝白い破線入り／タクシー＝灰色の破線／歩き＝点 */
+/* 乗り物ごとの線（凡例と時系列） */
 .sw { display: inline-block; width: 28px; height: 8px; margin-right: 6px; vertical-align: 1px; border-radius: 4px; }
-.sw.bus { background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 0 3px #ced4da; position: relative; }
-.sw.bus::after { content: "› ›"; position: absolute; inset: -5px 0 0 0; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; letter-spacing: 2px; }
-.sw.walk { width: 24px; height: 10px; border-radius: 0; vertical-align: -1px; background:
-  linear-gradient(var(--c), var(--c)) 0 50% / 100% 2px no-repeat;
-  -webkit-mask: none; position: relative; opacity: 1; }
-.sw.walk::after { content: "▸▸▸"; position: absolute; inset: -4px 0 0 0; color: var(--c); font-size: 11px; line-height: 16px; letter-spacing: -1px; text-align: center; }
+/* 凡例の線も地図と同じく流す: かわまる＝実線の上を白い光が流れる／歩き＝点線が流れる */
+.sw.bus { background: repeating-linear-gradient(90deg, rgba(255,255,255,.75) 0 7px, transparent 7px 23px) 0 50% / 46px 3px repeat-x, var(--c);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #ced4da; animation: sw-flow 1s linear infinite; }
+.sw.walk { width: 28px; height: 4px; border-radius: 0; vertical-align: 2px; background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 9px) 0 0 / 18px 4px repeat-x;
+  animation: sw-flow-w 1s linear infinite; }
+@keyframes sw-flow { to { background-position: 46px 50%, 0 0; } }
+@keyframes sw-flow-w { to { background-position: 18px 0; } }
+@media (prefers-reduced-motion: reduce) { .sw.bus, .sw.walk { animation: none; } }
 .rt-seg.walk .rt-rail i { width: 0; border-left: 5px dotted; }
 
 /* 候補のアコーディオン */
