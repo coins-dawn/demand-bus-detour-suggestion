@@ -8,54 +8,35 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <h1><a href="./" class="home">かわまる 通院寄り道シミュレーション</a></h1>
-  <a class="about" href="about.html"><span class="ic ic-information-outline"></span>このサービスについて</a>
-</header>
-<div class="app res">
+<div class="app">
+  <!-- 左端のペイン: 名前と「このサービスについて」、1. 条件、2. 帰りの経路の候補 -->
   <aside class="pane" id="pane">
-    <label class="sample">サンプルの探索条件<select id="sample"></select></label>
-    <form id="form" class="card" onsubmit="return false">
-      <label>出発地（家の近くのバス停）<select id="from"></select></label>
-      <label>目的地（病院）<select id="to"></select></label>
-      <label>日付<button type="button" id="date" class="pick"></button></label>
-      <label>予約時刻<button type="button" id="time" class="pick"></button></label>
-      <label>診察にかかる時間<select id="dur"></select></label>
-      <p class="form-warn" id="hosp-warn" hidden></p>
-      <button type="submit" id="go" disabled>便をさがす</button>
-    </form>
-  </aside>
-
-  <section class="mid" id="mid">
-   <div class="mid-res">
-    <div class="stepper" id="stepper" hidden></div>
-    <div class="res-body" id="res-body">
-      <section id="v-empty" class="empty-res">
-        <span class="ic ic-clock-outline"></span>
-        <p>経路探索結果がここに表示されます</p>
-        <p class="sub">左で出発地・目的地・日付・予約時刻・診察にかかる時間を入れて「便をさがす」を押してください。「サンプルの探索条件」を選ぶと、条件が入ります。</p>
-      </section>
-      <section id="v-go" hidden>
-        <h2><span class="ic ic-hospital-building"></span>行きの経路をえらぶ</h2>
-        <p class="sub" id="go-sub"></p>
-        <div id="go-notes"></div>
-        <div id="go-list" class="list"></div>
-        <div class="res-foot"><button id="to-back" class="next">帰りの経路を選択にすすむ</button></div>
-      </section>
-      <section id="v-back" hidden>
-        <h2><span class="ic ic-home-variant"></span>帰りの経路をえらぶ</h2>
-        <p class="sub" id="back-sub"></p>
-        <div id="back-notes"></div>
-        <div id="back-list" class="list"></div>
-        <div class="res-foot"><button id="to-all" class="next back">経路全体を確認する</button></div>
-      </section>
-      <section id="v-all" hidden>
-        <h2><span class="ic ic-clock-outline"></span>経路全体</h2>
-        <div id="all-body"></div>
-      </section>
+    <div class="brand">
+      <h1><a href="./" class="home">かわまる 通院寄り道シミュレーション</a></h1>
+      <a class="about" href="about.html"><span class="ic ic-information-outline"></span>このサービスについて</a>
     </div>
-   </div>
-  </section>
+    <h2 class="pane-h step"><span class="no">1</span>シミュレーション条件設定</h2>
+    <label class="sample">サンプルの探索条件<select id="sample"></select></label>
+    <form id="form" class="card cond" onsubmit="return false">
+      <label class="fld"><span class="sg s"><span class="ic ic-hospital-building"></span></span><span class="lb">病院</span><select id="to" aria-label="病院・診療所"></select></label>
+      <label class="fld"><span class="sg g"><span class="ic ic-home-variant"></span></span><span class="lb">家</span><select id="from" aria-label="家の近くのバス停"></select></label>
+      <label class="fld"><span class="ic ic-calendar-month-outline"></span><span class="lb">日付</span><button type="button" id="date" class="pick"></button></label>
+      <label class="fld"><span class="ic ic-clock-outline"></span><span class="lb">予約</span><button type="button" id="time" class="pick"></button></label>
+      <label class="fld"><span class="ic ic-stethoscope"></span><span class="lb">診察</span><select id="dur" aria-label="診察にかかる時間"></select></label>
+      <p class="form-warn" id="hosp-warn" hidden></p>
+    </form>
+    <h2 class="pane-h step res-h"><span class="no">2</span>シミュレーション結果確認</h2>
+    <section id="v-empty" class="empty-res">
+      <span class="ic ic-home-variant"></span>
+      <p>条件がそろうと帰りの経路を表示</p>
+      <p class="sub">地図の病院・バス停からも選べます</p>
+    </section>
+    <section id="v-back" hidden>
+      <div class="res-sum" id="back-sub"></div>
+      <div id="back-notes"></div>
+      <div id="back-list" class="list"></div>
+    </section>
+  </aside>
 
   <div class="pop" id="pop" hidden>
     <div class="pop-head"><b id="pop-title"></b><button type="button" id="pop-close" aria-label="閉じる"><span class="ic ic-close"></span></button></div>
