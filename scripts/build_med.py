@@ -6,7 +6,7 @@
 入力
 - ../data-exploration/data/iryo/20260601/ … 厚生労働省「医療情報ネット」のオープンデータ（2026-06-01 時点、PDL1.0）
     01-1_hospital_facility_info / 01-2_hospital_speciality_hours / 02-1_clinic_facility_info / 02-2_clinic_speciality_hours
-- web/data/kawagoe.json（乗り場と地区の範囲）、web/data/rail.json（駅）
+- web/data/kawagoe.json（乗り場と地区の範囲）、work/rail.json（駅）
 - OSRM の徒歩（OSRM_FOOT、既定 http://localhost:5056）で、病院から近くの乗り場・駅まで歩く距離を取る
 
 地区のエリア（build_area.py）の中にあるものを、その地区の病院とする（市中心部は除く）。川越市の外は、乗り場を囲む多角形の中のもの。
@@ -76,7 +76,7 @@ def merge(slots):
 
 def main():
     data = json.load(open(os.path.join(OUT, "kawagoe.json")))
-    rail = json.load(open(os.path.join(OUT, "rail.json")))
+    rail = json.load(open(os.path.join(ROOT, "work", "rail.json")))
     stops = data["stops"]
     hulls = {g: d["hull"] for g, d in data["districts"].items()}
     # 地区のエリア（build_area.py）があれば、それで決める。市中心部は除く。川越市の外（ふじみ野市など）は乗り場を囲む範囲で

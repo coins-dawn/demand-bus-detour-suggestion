@@ -8,7 +8,7 @@
 # 1. データを作る（../data-exploration にデマンド交通データ・OSRM の所要時間表・医療情報ネットがある前提）
 python3.9 scripts/build_data.py            # web/data/kawagoe.json（はじめの 1 回。地区の範囲を作る）
 python3 scripts/build_area.py              # web/data/area.json（地区 1〜3 と市中心部のエリア。e-Stat の小地域境界が要る）
-python3 scripts/build_rail.py              # web/data/rail.json（鉄道。ODPT_CHALLENGE_TOKEN が要る）
+python3 scripts/build_rail.py              # work/rail.json（駅。ODPT_CHALLENGE_TOKEN が要る。画面では使わない）
 python3 scripts/build_med.py               # web/data/med.json（病院・診療所。OSRM の徒歩が要る）
 python3.9 scripts/build_data.py --geom     # もう一度: 場所の抽出と停留所間の道路の形（OSRM が要る）
 python3 scripts/build_walk.py              # web/data/walk.json（歩く道の形と道のり。OSRM の徒歩が要る）
@@ -59,7 +59,7 @@ python3 scripts/serve.py                     # http://localhost:8004/（ポー�
 - `web/app.js` … 画面と地図（MapLibre GL JS ＋ OpenFreeMap）
 - `web/about.html` … このサービスについて（出典・ライセンスの表示）
 - `scripts/build_data.py` … 画面が読むデータを作る
-- `scripts/build_rail.py` … 鉄道の時刻・駅・線の形を作る
+- `scripts/build_rail.py` … 鉄道の駅を作る（データを作るときだけ使う。画面では使わない）
 - `scripts/build_area.py` … 地区のエリアを作る
 - `scripts/build_med.py` … 病院・診療所を作る
 - `scripts/build_walk.py` … 歩く道の形と道のりを作る
@@ -71,12 +71,11 @@ python3 scripts/serve.py                     # http://localhost:8004/（ポー�
 
 - デマンド交通データ（GTFS-Flex・需要情報）: 公共交通オープンデータセンター、CC BY 4.0。
   事業者・提供元は画面の下に表示している
-- 鉄道の時刻表（JR川越線・東武東上線）: 公共交通オープンデータセンター、公共交通オープンデータチャレンジ限定ライセンス
 - 病院・診療所: 厚生労働省「医療情報ネット」オープンデータ（2026-06-01 時点）、公共データ利用規約（第1.0版）
 - 地区のエリア: 総務省統計局「国勢調査 2020 小地域（町丁・字等）境界データ」（e-Stat 統計GIS）を加工
-- 周辺の場所・道路・鉄道の線の形: © OpenStreetMap contributors（ODbL）
+- 周辺の場所・道路: © OpenStreetMap contributors（ODbL）
 - 背景地図: OpenFreeMap（© OpenMapTiles、© OpenStreetMap contributors）
 - アイコン: Material Design Icons（Iconify 経由、Apache License 2.0）
 
 `web/data/` は上のデータから作った派生データで、GitHub Pages で配るために git に入れている。
-`web/data/rail.json` は鉄道の時刻表から、この画面で使う 10 駅の発着時刻だけを抜き出したもの（チャレンジ限定ライセンス。利用は 2027-03-12 まで）。
+鉄道のデータ（`work/rail.json`、チャレンジ限定ライセンス）は、データを作るときに駅の位置を使うだけで、git にも画面にも入れていない。

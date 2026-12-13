@@ -6,7 +6,7 @@ const fs = require("fs");
 const { District } = require("../web/engine.js");
 const { Trip, STAY } = require("../web/trip.js");
 const rd = (f) => JSON.parse(fs.readFileSync(__dirname + "/../web/data/" + f));
-const data = rd("kawagoe.json"), med = rd("med.json"), rail = rd("rail.json"), walk = rd("walk.json");
+const data = rd("kawagoe.json"), med = rd("med.json"), rail = JSON.parse(fs.readFileSync(__dirname + "/../work/rail.json")), walk = rd("walk.json");
 const tr = new Trip({ data, med, rail, walk });
 const days = ["20260708", "20260711", "20260720"].map((d) => data.days.find((x) => x.date === d));
 const origins = { 1: ["432", "449"], 2: ["291", "278"], 3: ["060", "013"] };

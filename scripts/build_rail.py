@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""鉄道（JR 川越線・東武東上線）のデータを作る → web/data/rail.json
+"""鉄道（JR 川越線・東武東上線）のデータを作る → work/rail.json（画面では使わない。寄り道の場所・歩く道を作るときに駅を使う）
 
     python3 scripts/build_rail.py
 
@@ -209,10 +209,10 @@ def main():
     out = {"asof": tt["Tobu.Tojo|Weekday"][0].get("dct:issued"), "lines": meta, "stations": stations,
            "trains": trains, "shapes": lines, "paths": paths,
            "transfer": {"same": 180, "walk": [[idx["JR-East.Kawagoe.Kawagoe"], idx["Tobu.Tojo.Kawagoe"], 420]]}}
-    with open(os.path.join(OUT, "rail.json"), "w") as f:
+    with open(os.path.join(ROOT, "work", "rail.json"), "w") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print("駅", len(stations), "列車", {c: len(v) for c, v in trains.items()},
-          "線", {k: len(v) for k, v in lines.items()}, os.path.getsize(os.path.join(OUT, "rail.json")) // 1024, "KB")
+          "線", {k: len(v) for k, v in lines.items()}, os.path.getsize(os.path.join(ROOT, "work", "rail.json")) // 1024, "KB")
 
 
 if __name__ == "__main__":

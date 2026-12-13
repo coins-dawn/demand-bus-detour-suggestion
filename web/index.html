@@ -3,26 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>かわまる 通院寄り道シミュレーション</title>
+<title>デマンド交通 寄り道提案ナビ</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="app">
-  <!-- 左端のペイン: 名前と「このサービスについて」、1. 条件、2. 帰りの経路の候補 -->
+  <!-- 左端のペイン: 名前と「このサービスについて」、1. 条件（はじめから入れておく）、2. 帰りの経路の候補 -->
   <aside class="pane" id="pane">
     <div class="brand">
-      <h1><a href="./" class="home">かわまる 通院寄り道シミュレーション</a></h1>
+      <h1><a href="./" class="home">デマンド交通 寄り道提案ナビ</a></h1>
       <a class="about" href="about.html"><span class="ic ic-information-outline"></span>このサービスについて</a>
     </div>
     <h2 class="pane-h step"><span class="no">1</span>シミュレーション条件設定</h2>
-    <label class="sample">サンプルの探索条件<select id="sample"></select></label>
     <form id="form" class="card cond" onsubmit="return false">
       <label class="fld"><span class="sg s"><span class="ic ic-hospital-building"></span></span><span class="lb">病院</span><select id="to" aria-label="病院・診療所"></select></label>
       <label class="fld"><span class="sg g"><span class="ic ic-home-variant"></span></span><span class="lb">家</span><select id="from" aria-label="家の近くのバス停"></select></label>
       <label class="fld"><span class="ic ic-calendar-month-outline"></span><span class="lb">日付</span><button type="button" id="date" class="pick"></button></label>
-      <label class="fld"><span class="ic ic-clock-outline"></span><span class="lb">予約</span><button type="button" id="time" class="pick"></button></label>
-      <label class="fld"><span class="ic ic-stethoscope"></span><span class="lb">診察</span><select id="dur" aria-label="診察にかかる時間"></select></label>
+      <label class="fld wide"><span class="ic ic-stethoscope"></span><span class="lb">診察が終わる見込み時刻</span><button type="button" id="time" class="pick"></button></label>
       <p class="form-warn" id="hosp-warn" hidden></p>
     </form>
     <h2 class="pane-h step res-h"><span class="no">2</span>シミュレーション結果確認</h2>
@@ -50,8 +48,6 @@
       <label><input type="checkbox" id="ly-stops" checked>かわまるのバス停</label>
       <label><input type="checkbox" id="ly-hosps" checked>病院・診療所</label>
       <label><input type="checkbox" id="ly-spots">寄り道のスポット</label>
-      <label><input type="checkbox" id="ly-sta" checked>駅（JR・東武東上線）</label>
-      <label><input type="checkbox" id="ly-rail">JR・東武東上線の線</label>
     </div>
     <div class="legend" id="legend"></div>
   </main>

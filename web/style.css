@@ -34,6 +34,10 @@ html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans J
 .cond .sg .ic { width: 14px; height: 14px; vertical-align: 0; }
 .cond .sg.s { background: #c92a2a; } .cond .sg.g { background: #343a40; }
 .cond .form-warn { margin: 4px 0 0; }
+/* 名前の長い欄（診察が終わる見込み時刻）は、名前の下に入力 */
+.cond .fld.wide { row-gap: 4px; }
+.cond .fld.wide .lb { grid-column: 2 / 4; }
+.cond .fld.wide .pick { grid-column: 3; }
 /* 結果の見出し: 病院 → 家、診察が終わる時刻 */
 .res-sum { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; font-size: 13px; }
 .res-sum .rs-route { display: flex; align-items: center; gap: 6px; line-height: 1.6; }
@@ -62,7 +66,7 @@ form select { display: block; width: 100%; margin-top: 4px; padding: 8px; font-s
 .vrow .lab { margin-right: 0; }
 .lv { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 9px; border-radius: 99px; border: 1px solid rgba(0,0,0,.08); }
 .lab { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; padding: 1px 6px; border-radius: 4px; margin-right: 6px; }
-.lab.go { background: var(--me); } .lab.back { background: var(--back); }
+.lab.back { background: var(--back); }
 /* カレンダー */
 .cal-head { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 2px 0 6px; font-size: 15px; }
 .nav { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 2px 4px; line-height: 0; color: var(--ink); }
@@ -243,13 +247,10 @@ form select:invalid, form select.empty { color: #868e96; }
 .note-card .ic { margin-top: 2px; }
 .note-card.warn { background: #fff9db; border-color: #ffe066; }
 .note-card.bad { background: #fff5f5; border-color: #ffc9c9; }
-.opt .tag.rail { background: #e7f5ff; color: #1f4e9e; }
 .opt.taxi, .opt.walkfar { border-style: dashed; }
 .steps li.train { color: var(--ink); }
 .legend .lg-stop { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .legend .lg-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
-.rt-seg.train .rt-rail i { min-height: 54px; }
-.rt-node .dot.station { border-color: #1f4e9e; color: #1f4e9e; }
 .ic-train { --m: url(icons/train.svg); }
 .ic-taxi { --m: url(icons/taxi.svg); }
 .ic-close { --m: url(icons/close.svg); }
@@ -260,8 +261,6 @@ form select:invalid, form select.empty { color: #868e96; }
 }
 
 /* オレンジ基調（かわまるの車の色） */
-.sample { display: block; font-size: 12px; color: var(--brand-dark); font-weight: 700; margin: 0 0 10px; }
-.sample select { display: block; width: 100%; margin-top: 4px; padding: 8px; font-size: 14px; border: 2px solid var(--brand); border-radius: 6px; background: #fff; color: var(--ink); font-weight: 400; }
 .layers input, .pane input { accent-color: var(--brand); }
 .pop .cal .day.sel, .tbtn.sel { outline-color: var(--brand-dark); }
 
@@ -269,14 +268,10 @@ form select:invalid, form select.empty { color: #868e96; }
 .sw { display: inline-block; width: 28px; height: 8px; margin-right: 6px; vertical-align: 1px; border-radius: 4px; }
 .sw.bus { background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 0 3px #ced4da; position: relative; }
 .sw.bus::after { content: "› ›"; position: absolute; inset: -5px 0 0 0; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; letter-spacing: 2px; }
-.sw.train { height: 9px; border-radius: 2px; background: repeating-linear-gradient(90deg, #fff 0 5px, transparent 5px 10px) center / 100% 3px no-repeat, var(--c); }
-.sw.taxi { height: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, #495057 0 8px, transparent 8px 12px); }
 .sw.walk { width: 24px; height: 10px; border-radius: 0; vertical-align: -1px; background:
   linear-gradient(var(--c), var(--c)) 0 50% / 100% 2px no-repeat;
   -webkit-mask: none; position: relative; opacity: 1; }
 .sw.walk::after { content: "▸▸▸"; position: absolute; inset: -4px 0 0 0; color: var(--c); font-size: 11px; line-height: 16px; letter-spacing: -1px; text-align: center; }
-.rt-seg.train .rt-rail i { width: 9px; background: repeating-linear-gradient(180deg, #fff 0 6px, transparent 6px 12px) center / 3px 100% no-repeat, var(--c) !important; }
-.rt-seg.taxi .rt-rail i { width: 0; min-height: 40px; border-left: 4px dashed #495057; background: none; }
 .rt-seg.walk .rt-rail i { width: 0; border-left: 5px dotted; }
 
 /* 候補のアコーディオン */
@@ -313,5 +308,4 @@ form select:invalid, form select.empty { color: #868e96; }
 .rcband .rc { position: absolute; top: 0; bottom: 0; background: rgba(47, 158, 68, .10); border-left: 1.5px solid rgba(47, 158, 68, .55); border-right: 1.5px solid rgba(47, 158, 68, .55); }
 .rcline { font-size: 12px; color: var(--sub); margin: 4px 0; display: flex; gap: 6px; align-items: center; }
 .rcline i { width: 14px; height: 10px; background: rgba(47, 158, 68, .18); border: 1.5px solid rgba(47, 158, 68, .55); flex: none; }
-.tbtn.out { border: 1.5px dashed #868e96; opacity: .5; }
 .form-warn[hidden] { display: none; }

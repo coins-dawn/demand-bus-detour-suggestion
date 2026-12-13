@@ -46,7 +46,7 @@ def route(a, b):
 def main():
     d = json.load(open(f"{OUT}/kawagoe.json"))
     med = json.load(open(f"{OUT}/med.json"))["list"]
-    rail = json.load(open(f"{OUT}/rail.json"))
+    rail = json.load(open(f"{ROOT}/work/rail.json"))
     pts = {k: (v["lat"], v["lon"]) for k, v in d["stops"].items()}
     for i, s in enumerate(d["spots"]):
         pts[f"s{i}"] = (s["lat"], s["lon"])

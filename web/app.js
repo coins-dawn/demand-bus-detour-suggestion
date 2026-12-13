@@ -1,7 +1,8 @@
-// 画面: 左端のペイン＝名前・条件（病院・家の近くのバス停・日付・予約時刻・診察にかかる時間）・帰りの経路の候補、その右＝地図
+// 画面: 左端のペイン＝名前・条件（病院・家の近くのバス停・日付・診察が終わる見込み時刻）・帰りの経路の候補、その右＝地図
+// かわまるの地区2 だけ。乗り物はかわまると歩きだけ（電車・タクシーは出さない）
 const { District } = Engine;
 const { GROUPS } = Plan;
-const { Trip, PLAT } = TripPlan;
+const { Trip } = TripPlan;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -27,9 +28,10 @@ const BIN = 1800, T0 = 8 * 3600, T1 = 18 * 3600, NB = (T1 - T0) / BIN;
 const WD = "月火水木金土日";
 const HOLIDAYS = new Set(["20260720"]);
 
+const G = "2";   // かわまるの地区2 だけを扱う
 const S = {
-  data: null, med: null, rail: null, walk: { p: {}, c: {} }, geom: {}, line: new Map(), eng: {}, base: {}, stats: {},
-  g: "2", stop: "", hosp: "", di: -1, T: null, dur: null, back: null, backSel: null, view: "form",
+  data: null, med: null, walk: { p: {}, c: {} }, geom: {}, line: new Map(), eng: {}, base: {}, stats: {},
+  g: G, stop: "", hosp: "", di: -1, E: null, back: null, backSel: null, view: "form",
 };
 const day = () => S.data.days[S.di];
 const jdate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${y}年${m}月${d}日`; };
@@ -94,12 +96,6 @@ async function loadDoor(g) {
   const d = await fetch(`data/door_${g}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
   trip.setDoor(g, d || { c: {}, w: {} });
 }
-function railPath(i, j) {
-  const p = S.rail.paths[i < j ? `${i}|${j}` : `${j}|${i}`];
-  const st = S.rail.stations;
-  if (!p) return [[st[i].lon, st[i].lat], [st[j].lon, st[j].lat]];
-  return i < j ? p : p.slice().reverse();
-}
 const pt = (c, p = {}) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: p });
 const fc = (f) => ({ type: "FeatureCollection", features: f });
 
@@ -125,16 +121,14 @@ function spotDistrict(s) {
 // ------------------------------------------------------------------ 運行日（実績の予約を配車の計算で受け付け直す。3 地区とも）
 function loadDay() {
   const d = day();
-  for (const g of Object.keys(S.data.districts)) {
-    S.eng[g] = new District(S.data, g);
-    S.base[g] = S.eng[g].replay(d.reqs[g]).plan;
-  }
+  S.eng = { [G]: new District(S.data, G) };
+  S.base = { [G]: S.eng[G].replay(d.reqs[G]).plan };
   trip.setDay(d, S.eng, S.base);
 }
 
 // ------------------------------------------------------------------ 混み具合の集計（地区ごと、ひと月分）
-const cg = () => S.stop ? S.g : "all";
-const cgName = () => S.stop ? S.data.districts[S.g].name : "3 地区の合計";
+const cg = () => G;
+const cgName = () => S.data.districts[G].name;
 function stats(g) {
   if (S.stats[g]) return S.stats[g];
   const bins = {}, tot = {};
@@ -189,21 +183,21 @@ function renderCal() {
   }
   $("pop-body").innerHTML = `<div class="cal-title">${y}年${m}月</div><div class="cal">${h}</div>
     <div class="scale">${LV.map((x) => `<span><i style="background:${x.c}"></i>${x.t}</span>`).join("")}</div>
-    <p class="note">色は、その日に${cgName()}のかわまるに乗った人の数（実績）。${S.stop ? "" : "出発地を選ぶと、その地区の混み具合に切りかわります。"}この月の中で多いか少ないかを 4 段階で出しています。${H ? `「休診」は、${esc(H.name)}が休みの日です（医療情報ネットより）。` : ""}</p>`;
+    <p class="note">色は、その日に${cgName()}のかわまるに乗った人の数（実績）。この月の中で多いか少ないかを 4 段階で出しています。${H ? `「休診」は、${esc(H.name)}が休みの日です（医療情報ネットより）。` : ""}</p>`;
   $("pop-body").querySelectorAll("button.day").forEach((b) => b.onclick = () => { setDate(+b.dataset.i); closePop(); });
 }
 function timeChoices() {
   const out = [];
-  for (let t = 8.5 * 3600; t <= 17 * 3600; t += 1800) out.push(t);
+  for (let t = 9 * 3600; t <= 17.5 * 3600; t += 1800) out.push(t);
   return out;
 }
 function renderChart() {
-  $("pop-title").textContent = "病院の予約時刻をえらぶ";
+  $("pop-title").textContent = "診察が終わる見込み時刻をえらぶ";
   if (S.di < 0) { $("pop-body").innerHTML = `<p class="note big">先に日付をえらんでください。</p>`; return; }
   const st = stats(cg()), d = day(), b = st.bins[d.date];
   const brk = S.data.service.breaks.map(([x, y]) => [Engine.hm(x), Engine.hm(y)]);
   const max = Math.max(6, ...b);
-  const T = S.T, E = T != null && S.dur != null ? T + S.dur : null;
+  const E = S.E;
   const inBack = (t) => E != null && t >= E && t < E + 3600;
   let bars = "";
   for (let k = 0; k < NB; k++) {
@@ -213,14 +207,13 @@ function renderChart() {
   }
   const pc = (t) => ((t - T0) / (T1 - T0)) * 100;
   const H = S.hosp && medOf(S.hosp), hd = H && hospDay(H, d);
-  const outT = (t) => hd && (hd.closed || !hd.slots.some(([a, z]) => t >= a && t <= z));
   const btns = timeChoices().map((t) => {
-    const l = level(winCount(b, t + (S.dur ?? 3600)), st.win.Q);   // 診察が終わってからの 1 時間
-    return `<button type="button" class="tbtn${t === T ? " sel" : ""}${outT(t) ? " out" : ""}" data-t="${t}" style="--lv:${LV[l].c};--ink:${LV[l].ink}"${outT(t) ? ` title="${hd.lab}の時間外"` : ""}>${fmt(t)}</button>`;
+    const l = level(winCount(b, t), st.win.Q);   // 診察が終わってからの 1 時間
+    return `<button type="button" class="tbtn${t === E ? " sel" : ""}" data-t="${t}" style="--lv:${LV[l].c};--ink:${LV[l].ink}">${fmt(t)}</button>`;
   }).join("");
   const band = hd && !hd.closed ? hd.slots.map(([a, z]) => `<span class="rc" style="left:${pc(Math.max(a, T0))}%;width:${pc(Math.min(z, T1)) - pc(Math.max(a, T0))}%"></span>`).join("") : "";
   const hnote = !H ? "" : hd.closed ? `<p class="note-card bad"><span class="ic ic-information-outline"></span>${esc(H.name)}は、この日は休診日です（医療情報ネットより）。</p>`
-    : `<div class="rcline"><i></i>${esc(H.name)}の${hd.lab}: ${slotText(hd)}（医療情報ネットより）。時間外の時刻は点線です。</div>`;
+    : `<div class="rcline"><i></i>${esc(H.name)}の${hd.lab}: ${slotText(hd)}（医療情報ネットより）</div>`;
   let verdict = "";
   if (E != null) {
     const n2 = winCount(b, E), l2 = level(n2, st.win.Q);
@@ -233,63 +226,44 @@ function renderChart() {
     <div class="chart"><div class="plot">${band ? `<div class="rcband">${band}</div>` : ""}<div class="bars">${bars}</div></div>
       <div class="axis">${[8, 10, 12, 14, 16, 18].map((h) => `<span style="left:${pc(h * 3600)}%">${h}時</span>`).join("")}</div></div>
     <div class="tbtns">${btns}</div>
-    <p class="note">棒は、この日の 30 分ごとに乗った人の数（実績）。しま模様は運転手の休憩。ボタンの色は、診察が終わってから 1 時間の混み具合です${S.dur != null ? "" : "（診察 1 時間とみる）"}。${E != null ? "オレンジの棒は、診察が終わってからの 1 時間です。" : ""}</p>`;
-  $("pop-body").querySelectorAll(".tbtn").forEach((x) => x.onclick = () => { S.T = +x.dataset.t; renderChart(); syncForm(); setTimeout(closePop, 250); });
+    <p class="note">棒は、この日の 30 分ごとに乗った人の数（実績）。しま模様は運転手の休憩。ボタンの色は、その時刻から 1 時間の混み具合です。${E != null ? "オレンジの棒は、診察が終わってからの 1 時間です。" : ""}</p>`;
+  $("pop-body").querySelectorAll(".tbtn").forEach((x) => x.onclick = () => { S.E = +x.dataset.t; renderChart(); syncForm(); setTimeout(closePop, 250); });
 }
 
-// ------------------------------------------------------------------ サンプルの探索条件（見どころの違う結果が出る組み合わせ）
-// 1 から順に複雑になる（帰り）: 同じ地区で病院のまわりで寄り道 → 電車で地区をまたぎ、降りた駅のまわりで寄り道 → 境目のバス停までタクシー
-const SAMPLES = [
-  { stop: "442", hosp: "1121105560000", date: "20260701", T: 10 * 3600, dur: 3600, note: "自宅と病院が同じ地区内" },        // 菅間中公民館 → 山辺クリニック（地区1）
-  { stop: "465", hosp: "1121126259100", date: "20260701", T: 10 * 3600, dur: 3600, note: "地区をまたいで移動する" },        // なるかわ内科・脳神経クリニック（地区3）→ 南田島公民館（地区1）。JR川越線 1 本、南古谷駅のまわりで寄り道
-  { stop: "434", hosp: "1121101240400", date: "20260701", T: 10 * 3600, dur: 3600, note: "公共交通以外の移動が必要" },      // 杉下町公民館（地区1）→ 中島胃腸科医院（地区2）。境目のバス停からタクシー
-];
-function fillSamples() {
-  $("sample").innerHTML = `<option value=""></option>` +
-    SAMPLES.map((x, i) => `<option value="${i}">サンプル${i + 1}：${x.note}</option>`).join("");
-  $("sample").onchange = () => {
-    const x = SAMPLES[+$("sample").value];
-    if (!x || !$("sample").value) return;
-    closePop();
-    S.stop = x.stop; S.g = trip.stopG(x.stop); S.hosp = x.hosp;
-    S.di = S.data.days.findIndex((d) => d.date === x.date); loadDay();
-    S.T = x.T; S.dur = x.dur;
-    syncForm(); focusSel();
-  };
+// ------------------------------------------------------------------ はじめに入れておく条件（地区2 の中で、帰りの寄り道がいちばんよく見える組を計算で選んだ）
+// 高階郵便局 ← やしまクリニック、7/1（水）11:00 に終わる見込み。すぐの便は運転手の休憩で 23 分待ち、1 時間あとの便までにカフェ・すし屋・スーパー・本屋で過ごせる
+const DEFAULT = { stop: "222", hosp: "1121121060500", date: "20260701", E: 11 * 3600 };
+function setDefault() {
+  S.stop = DEFAULT.stop; S.hosp = DEFAULT.hosp; S.E = DEFAULT.E;
+  S.di = S.data.days.findIndex((d) => d.date === DEFAULT.date); loadDay();
 }
 
 // ------------------------------------------------------------------ 左のペイン
 const stopName = (id) => (S.data.stops[id] || {}).name || id;
-function stopsOf(g) {
-  return S.data.districts[g].stops.slice().sort((a, b) => stopName(a).localeCompare(stopName(b), "ja"));
-}
-const DURS = [[1800, "30分"], [3600, "1時間"], [5400, "1時間30分"], [7200, "2時間"], [10800, "3時間"]];
+const stopsOf = (g) => S.data.districts[g].stops.slice().sort((a, b) => stopName(a).localeCompare(stopName(b), "ja"));
 function syncForm() {
-  const ds = Object.entries(S.data.districts);
-  $("from").innerHTML = `<option value="">バス停をえらぶ</option>` + ds.map(([g, x]) => `<optgroup label="${esc(x.name)}">` +
-    stopsOf(g).map((s) => `<option value="${s}">${esc(stopName(s))}</option>`).join("") + "</optgroup>").join("");
-  $("to").innerHTML = `<option value="">病院・診療所をえらぶ</option>` + ds.map(([g, x]) => `<optgroup label="${esc(x.name)}">` +
-    S.med.list.filter((h) => h.g === g).map((h) => `<option value="${h.id}">${esc(h.name)}${h.kind === "病院" ? "（病院）" : ""}</option>`).join("") + "</optgroup>").join("");
+  $("from").innerHTML = `<option value="">バス停をえらぶ</option>` + stopsOf(G).map((s) => `<option value="${s}">${esc(stopName(s))}</option>`).join("");
+  $("to").innerHTML = `<option value="">病院・診療所をえらぶ</option>` +
+    S.med.list.filter((h) => h.g === G).map((h) => `<option value="${h.id}">${esc(h.name)}${h.kind === "病院" ? "（病院）" : ""}</option>`).join("");
   $("from").value = S.stop; $("to").value = S.hosp;
-  $("dur").value = S.dur != null ? String(S.dur) : "";
-  for (const id of ["from", "to", "dur"]) $(id).classList.toggle("empty", !$(id).value);
+  for (const id of ["from", "to"]) $(id).classList.toggle("empty", !$(id).value);
   const d = S.di >= 0 ? day() : null;
   $("date").textContent = d ? `${+d.date.slice(4, 6)}月${+d.date.slice(6)}日（${d.wd}）` : "えらぶ";
   $("date").classList.toggle("empty", !d);
-  $("time").textContent = S.T != null ? fmt(S.T) : "えらぶ";
-  $("time").classList.toggle("empty", S.T == null);
+  $("time").textContent = S.E != null ? fmt(S.E) : "えらぶ";
+  $("time").classList.toggle("empty", S.E == null);
   hospWarn();
   // 検索ボタンはない: 条件がそろったら帰りの経路をさがす（変わっていなければ、さがし直さない）
-  const key = ready() ? [S.hosp, S.stop, S.di, S.T, S.dur].join("|") : "";
+  const key = ready() ? [S.hosp, S.stop, S.di, S.E].join("|") : "";
   if (key !== S.key) { S.key = key; if (key) search(); else clearResults(); }
 }
-const ready = () => !!(S.stop && S.hosp && S.di >= 0 && S.T != null && S.dur != null);
+const ready = () => !!(S.stop && S.hosp && S.di >= 0 && S.E != null);
 function setDate(i) {
   S.di = i;
   loadDay(); syncForm();
 }
 function setStop(id) {
-  S.stop = id; S.g = id ? trip.stopG(id) : S.g;
+  S.stop = id;
   syncForm(); focusSel();
 }
 function setHosp(id) { S.hosp = id; syncForm(); focusSel(); }
@@ -312,22 +286,22 @@ function placeName(k) {
   if (k[0] === "s") { const s = S.data.spots[+k.slice(1)]; return s.name || s.label; }
   return stopName(k);
 }
-const stName = (i) => S.rail.stations[i].name;
 // [a, b) に運転手の休憩がかかるなら、その説明
 function breakIn(a, b) {
   const br = S.data.service.breaks.find(([x, y]) => Engine.hm(x) < b && Engine.hm(y) > a);
   return br ? `${br[0]}〜${br[1]} は運転手の休憩で、かわまるが動きません。` : "";
 }
-const endT = () => S.T + S.dur;
+const endT = () => S.E;
 
 // 帰り: 実績の予約を受け付け直した車の予定に差し込む。診察がのびても間に合う遅い便も出す
 async function search() {
   closePop();
   const key = S.key;
-  await loadDoor(S.g);   // 家の地区のバス停から病院への、タクシーと歩きの道
+  await loadDoor(G);   // バス停と病院のあいだの歩く道
   if (key !== S.key) return;   // 読んでいるあいだに条件が変わった
   const H = medOf(S.hosp), E = endT();
   const r = S.back = trip.back(S.hosp, S.stop, E, { buffer: true });
+  r.opts = r.opts.filter((o) => o.kind !== "taxi");   // タクシーは出さない
   setView("back");
   $("back-sub").innerHTML = `<div class="rs-route"><span class="ic ic-hospital-building"></span><b>${esc(H.name)}</b></div>
     <div class="rs-route"><span class="ic ic-home-variant"></span><b>${esc(stopName(S.stop))}</b></div>
@@ -336,7 +310,6 @@ async function search() {
   const hn = hospNote(H);
   if (hn) notes.push(`<p class="note-card bad"><span class="ic ic-information-outline"></span>${hn}</p>`);
   else if (hospOther(H)) notes.push(`<p class="note-card warn"><span class="ic ic-information-outline"></span>${hospOther(H)}</p>`);
-  if (r.mode === "rail") notes.push(`<p class="note-card"><span class="ic ic-train"></span>${S.data.districts[H.g].name} → ${S.data.districts[r.g].name}。かわまるは地区をまたげないので、電車・タクシーと組み合わせます。</p>`);
   if (r.none) notes.push(`<p class="note-card bad">${noneText(r, H)}</p>`);
   $("back-notes").innerHTML = notes.join("");
   $("back-list").innerHTML = r.opts.map((o, i) => card(o, i)).join("");
@@ -361,10 +334,8 @@ function selectBack(i, toggle) {
   drawTrace();
 }
 function noneText(r, H) {
-  const by = r.mode === "rail" ? "デマンドバスと電車" : "デマンドバス";
-  const alt = r.opts.some((o) => o.kind === "taxi") ? "タクシー" : "歩き";
-  if (r.reason === "noStop") return `${esc(H.name)}のまわり 800m に、かわまるのバス停${r.mode === "rail" ? "も駅も" : "が"}ありません。${by}では行けないので、${alt}をおすすめします。`;
-  return `${fmt(r.T)} から 1 時間のあいだに乗れる${by}の便は、ほかの予約で埋まっています。${alt}か、時刻を変えてさがしてください。`;
+  if (r.reason === "noStop") return `${esc(H.name)}のまわり 800m に、かわまるのバス停がありません。`;
+  return `${fmt(r.T)} から 1 時間のあいだに乗れる便は、ほかの予約で埋まっています。時刻か日付を変えてください。`;
 }
 // 医療情報ネットの休診日・外来受付時間とくらべる
 // 医療情報ネットの曜日ごとの時間で、その日のようすを見る
@@ -377,13 +348,10 @@ function hospDay(H, d) {
   return { closed, slots, lab: H.rc[key] ? "外来受付" : "診療時間", md: `${+d.date.slice(4, 6)}月${dt}日（${d.wd}${hol ? "・祝" : ""}）` };
 }
 const slotText = (x) => x.slots.map(([, , a, b]) => `${a.replace(/^0/, "")}〜${b.replace(/^0/, "")}`).join("、");
-// 予約時刻が休診日・時間外なら、その知らせ（なければ ""）
-function hospNote(H, d = day(), T = S.T) {
+// 休診日なら、その知らせ（なければ ""）
+function hospNote(H, d = day()) {
   const x = hospDay(H, d);
-  if (x.closed) return `${esc(H.name)}は、${x.md}は休診日です（医療情報ネットより）。日付を変えてください。`;
-  if (T == null) return "";
-  if (!x.slots.some(([a, b]) => T >= a && T <= b)) return `${fmt(T)} は、${esc(H.name)}の${x.lab}（${slotText(x)}）の時間外です（医療情報ネットより）。予約時刻を変えてください。`;
-  return "";
+  return x.closed ? `${esc(H.name)}は、${x.md}は休診日です（医療情報ネットより）。日付を変えてください。` : "";
 }
 // 休み以外の注意（「その他の休診日」に書かれていること）
 function hospOther(H) { return H.other ? `ほかの休み: ${esc(H.other)}（医療情報ネットより）。` : ""; }
@@ -397,7 +365,6 @@ function hospWarn() {
 
 function card(o, i) {
   let tag = "", ttl = "", note = "";
-  const where = o.at === "station" ? `${stName(o.station)}のまわり` : "病院のまわり";
   const risk = o.slack != null ? (o.slack < 15 * 60 ? ` <span class="tag risk">診察がのびると乗り遅れる</span>` : ` <span class="tag safe">診察が ${dur(o.slack)} のびても間に合う</span>`) : "";
   switch (o.kind) {
     case "direct": {
@@ -411,16 +378,10 @@ function card(o, i) {
       tag = risk.trim();
       ttl = `余裕をもって遅い便に乗る。病院で ${dur(o.gap)} 待つ`;
       break;
-    case "rail": {
-      const tr = o.steps.filter((s) => s.type === "train");
-      tag = `<span class="tag rail"><span class="ic ic-train"></span>電車を使う</span>` + risk;
-      ttl = `${tr.map((t) => esc(t.lineName)).filter((v, k, a) => a.indexOf(v) === k).join("・")}で ${esc(stName(tr[0].from))} → ${esc(stName(tr[tr.length - 1].to))}`;
-      break;
-    }
     case "spot": {
-      const G = GROUPS[o.group];
-      tag = `<span class="tag ${o.group}"><span class="ic ic-${G.icon}"></span>${G.label}</span>` + risk;
-      ttl = `${where}の${esc(o.spot.s.label)}で ${dur(o.stay)} 過ごす`;
+      const gr = GROUPS[o.group];
+      tag = `<span class="tag ${o.group}"><span class="ic ic-${gr.icon}"></span>${gr.label}</span>` + risk;
+      ttl = `病院のまわりの${esc(o.spot.s.label)}で ${dur(o.stay)} 過ごす`;
       break;
     }
     case "walkonly":
@@ -431,16 +392,6 @@ function card(o, i) {
       tag = `<span class="tag risk"><span class="ic ic-walk"></span>歩く</span>`;
       ttl = `歩いて約 ${mins(o.sec)} 分（約 ${(o.m / 1000).toFixed(1)}km）`;
       note = `<p class="note">少し遠いので、無理のないように。</p>`;
-      break;
-    case "border":
-      tag = `<span class="tag rail"><span class="ic ic-taxi"></span>タクシーと組み合わせ</span>` + risk;
-      ttl = `${esc(stopName(o.border))}までタクシー約 ${mins(o.sec)} 分、そこからかわまる`;
-      note = `<p class="note">${esc(stopName(o.border))}は、${S.data.districts[S.g].name}の中で病院にいちばん近いバス停です。家までタクシーで帰るより短くすみます。</p>`;
-      break;
-    case "taxi":
-      tag = `<span class="tag risk"><span class="ic ic-taxi"></span>タクシー</span>`;
-      ttl = `タクシーで約 ${mins(o.sec)} 分（約 ${o.km.toFixed(1)}km）`;
-      note = `<p class="note">時間と距離は目安です。料金はタクシー会社に確かめてください。</p>`;
       break;
   }
   const items = routeItems([[o, ME]]);
@@ -479,31 +430,12 @@ function routeItems(legs) {
         case "waitstop": if (s.sec > 5 * 60) node(s.stop, { name: stopName(s.stop), arr: s.t, type: "stop", subs: [`${s.where || "乗り場"}で ${dur(s.sec)} 待つ`] }); break;
         case "waithosp": if (s.sec > 5 * 60) node("h" + s.h, { name: medOf(s.h).name, dep: s.t + s.sec, type: "hosp", subs: [`病院で ${dur(s.sec)} 待つ`] }); break;
         case "walk": if (s.sec > 0) items.push({ kind: "seg", mode: "walk", color, sec: s.sec }); break;
-        case "taxi": {
-          const last = items[items.length - 1];
-          if (last && last.kind === "node" && s.t != null) last.dep = s.t;
-          if (last && last.kind === "node" && s.call) last.subs.push(`タクシーを呼んで約 ${mins(s.call)} 分待つ`);
-          if (last && last.kind === "node" && s.wait > 5 * 60) last.subs.push(`タクシーを ${dur(s.wait)} 待つ（前もって呼んでおく）`);
-          items.push({ kind: "seg", mode: "taxi", color: "#495057", sec: s.sec, km: s.km });
-          break;
-        }
-        case "station": items.push({ kind: "seg", mode: "walk", color, sec: s.sec, label: "駅の改札・ホームへ" }); break;
-        case "exit": items.push({ kind: "seg", mode: "walk", color, sec: PLAT, label: "改札を出る" }); break;
-        case "transfer": items.push({ kind: "seg", mode: "walk", color, sec: s.sec, label: "川越駅で JR と東武を乗り換え" }); break;
-        case "train":
-          node("st" + s.from, { name: stName(s.from), dep: s.t, tags: ["乗車"], type: "station" });
-          items.push({ kind: "seg", mode: "train", color: s.color, t0: s.t, t1: s.t1, s });
-          node("st" + s.to, { name: stName(s.to), arr: s.t1, tags: ["降車"], type: "station" });
-          break;
         case "stay": {
           const sp = s.spot;
           node(s.key, { name: sp.name || sp.label, arr: s.t, dep: s.t + s.sec, type: "spot", group: sp.group, tags: ["寄り道"],
             subs: [`<span class="c-${sp.group}"><span class="ic ic-${GROUP_ICON[sp.group]}"></span>${esc(sp.label)}で ${dur(s.sec)} 過ごす</span>`] });
           break;
         }
-        case "hospital":
-          node("h" + s.h, { name: medOf(s.h).name, arr: s.t, type: "hosp", tags: ["病院"],
-            subs: (s.until - s.t > 5 * 60 ? [`待合室で ${dur(s.until - s.t)} 待つ`] : []).concat([`診察 ${fmt(S.T)}〜${fmt(endT())}（見込み）`]) }); break;
         case "hospout": node("h" + s.h, { name: medOf(s.h).name, dep: s.t, type: "hosp", tags: ["病院"] }); break;
       }
     }
@@ -516,16 +448,11 @@ function rtRow(x, i, items) {
     if (x.mode === "bus") return `<div class="rt-seg bus"><div class="rt-t"></div><div class="rt-rail"><i style="background:${x.color}"></i></div>
       <div class="rt-body"><div class="rt-mode" style="color:${x.color}"><span class="ic ic-van"></span>デマンドバス かわまる ${esc(S.data.districts[x.g].name)}</div>
       <div class="rt-mt">${fmt(x.t0)} 発 → ${fmt(x.t1)} 着（${mins(x.t1 - x.t0)}分）</div>${x.share ? `<div class="rt-mt share"><span class="ic ic-account-group"></span>乗り合い: ほかに ${x.share.pax} 人が乗ります${x.share.stops ? `（途中で ${x.share.stops} か所のバス停に寄る）` : ""}</div>` : ""}</div></div>`;
-    if (x.mode === "train") return `<div class="rt-seg train"><div class="rt-t"></div><div class="rt-rail"><i style="--c:${x.color}"></i></div>
-      <div class="rt-body"><div class="rt-mode" style="color:${x.color}"><span class="ic ic-train"></span>${esc(x.s.lineName)} ${esc(x.s.ttype)}・${esc(x.s.dest)}行き</div>
-      <div class="rt-mt">${fmt(x.t0)} 発 → ${fmt(x.t1)} 着（${mins(x.t1 - x.t0)}分）</div></div></div>`;
-    if (x.mode === "taxi") return `<div class="rt-seg taxi"><div class="rt-t"></div><div class="rt-rail"><i></i></div>
-      <div class="rt-body"><div class="rt-mode"><span class="ic ic-taxi"></span>タクシー 約 ${mins(x.sec)}分（約 ${x.km.toFixed(1)}km・目安）</div></div></div>`;
     return `<div class="rt-seg walk"><div class="rt-t"></div><div class="rt-rail"><i style="border-color:${x.color}"></i></div>
       <div class="rt-body"><div class="rt-mode walk"><span class="ic ic-walk"></span>${x.label ? esc(x.label) + " 約" : "徒歩"} ${mins(x.sec)}分</div></div></div>`;
   }
   const end = i === 0 || i === items.length - 1;
-  const ic = x.type === "hosp" ? "hospital-building" : x.type === "spot" ? GROUP_ICON[x.group] : x.type === "station" ? "train" : end || x.type === "home" ? "home-variant" : "bus-stop";
+  const ic = x.type === "hosp" ? "hospital-building" : x.type === "spot" ? GROUP_ICON[x.group] : end || x.type === "home" ? "home-variant" : "bus-stop";
   const times = [x.arr != null ? `<b>${fmt(x.arr)}</b>` : "", x.dep != null && x.dep !== x.arr ? `<span>${fmt(x.dep)}</span>` : ""].filter(Boolean);
   return `<div class="rt-node ${x.type}${end ? " end" : ""}"><div class="rt-t">${x.arr == null && x.dep != null ? `<b>${fmt(x.dep)}</b>` : times.join("")}</div>
     <div class="rt-rail"><span class="dot ${x.type}"><span class="ic ic-${ic}"></span></span></div>
@@ -535,9 +462,8 @@ function rtRow(x, i, items) {
 const rtHtml = (items) => `<div class="rt">${items.map((x, i) => rtRow(x, i, items)).join("")}</div>`;
 function chipsOf(items, opts) {
   const walk = items.filter((x) => x.mode === "walk" && !x.label).reduce((a, x) => a + x.sec, 0);
-  const nBus = items.filter((x) => x.mode === "bus").length, nTr = items.filter((x) => x.mode === "train").length;
-  const nSpot = items.filter((x) => x.type === "spot").length, taxi = items.some((x) => x.mode === "taxi");
-  return [nBus ? `デマンドバス ${nBus}回` : "", nTr ? `電車 ${nTr}本` : "", taxi ? "タクシー" : "", walk ? `徒歩 ${mins(walk)}分` : "", nSpot ? `寄り道 ${nSpot}か所` : ""]
+  const nBus = items.filter((x) => x.mode === "bus").length, nSpot = items.filter((x) => x.type === "spot").length;
+  return [nBus ? `デマンドバス ${nBus}回` : "", walk ? `徒歩 ${mins(walk)}分` : "", nSpot ? `寄り道 ${nSpot}か所` : ""]
     .filter(Boolean).map((c) => `<span>${c}</span>`).join("");
 }
 
@@ -616,12 +542,7 @@ function drawTrace() {
     for (const b of o.legs) line(busPath(b.g, b.plan, b.r), "bus");
     for (const s of o.steps) {
       if (s.type === "walk" && s.sec > 0) line(walkPath(s.from, s.to), "walk");
-      if (s.type === "train") line(railPath(s.from, s.to), "train", { color: s.color });
-      if (s.type === "taxi") line([xy(s.from)].concat(doorPath(s.from, s.to, "c"), [xy(s.to)]), "taxi");
       if (s.type === "stay") marks.push(pt([s.spot.lon, s.spot.lat], { icon: "pin-" + s.spot.group, label: s.spot.name || s.spot.label }));
-      if (s.type === "train") {
-        for (const k of [s.from, s.to]) { const st = S.rail.stations[k]; marks.push(pt([st.lon, st.lat], { icon: "pin-train", label: st.name })); }
-      }
     }
   }
   if (S.stop) marks.push(pt(xy(S.stop), { icon: "pin-home", label: stopName(S.stop) }));
@@ -639,13 +560,6 @@ function mapPad(p) {
   const bottom = Math.max(p + 40, h - lg.offsetTop + 24);
   return { top, bottom, left: p, right: p + 50 };
 }
-function fitArea() {
-  const cs = (S.area ? S.area.features : []).flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap((p) => p[0]));
-  if (!map || !cs.length) return;
-  const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]);
-  const side = window.innerWidth <= 900 ? 10 : 24;
-  map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 24, bottom: 16, left: side, right: side }, duration: 0 });
-}
 function fitCoords(cs, maxZoom = 15.5) {
   if (!map || !cs || !cs.length) return;
   const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]);
@@ -654,8 +568,6 @@ function fitCoords(cs, maxZoom = 15.5) {
 const SW = {
   bus: (c) => `<span class="sw bus" style="--c:${c}"></span>`,
   walk: (c) => `<span class="sw walk" style="--c:${c}"></span>`,
-  train: (c) => `<span class="sw train" style="--c:${c}"></span>`,
-  taxi: () => `<span class="sw taxi"></span>`,
 };
 function legend(shown) {
   const rows = [];
@@ -663,13 +575,8 @@ function legend(shown) {
     const has = (t) => shown.some(([o]) => o.steps.some((s) => s.type === t));
     if (has("board")) rows.push(`<div>${SW.bus(ME)}かわまる（› が進む向き）</div>`);
     if (has("walk")) rows.push(`<div>${SW.walk(ME)}歩く（▸ が進む向き）</div>`);
-    // 乗る線だけ（東武東上線・JR川越線）
-    const used = new Set(shown.flatMap(([o]) => o.steps.filter((s) => s.type === "train").map((s) => s.lineName)));
-    const lns = [["TJ", "東武東上線"], ["JK", "JR川越線"]].filter(([, n]) => used.has(n));
-    if (lns.length) rows.push(`<div>${lns.map(([k, n]) => `${SW.train(S.rail.lines[k].color)}${n}`).join("　")}</div>`);
-    if (has("taxi")) rows.push(`<div>${SW.taxi()}タクシー（目安）</div>`);
   } else {
-    rows.push(`<div>かわまるのバス停 ${Object.entries(S.data.districts).map(([g, x]) => `<span class="lg-stop" style="background:${COLORS[g]}"></span>${esc(x.name)}`).join("　")}</div>`);
+    rows.push(`<div><span class="lg-stop" style="background:${COLORS[G]}"></span>かわまるのバス停（${esc(S.data.districts[G].name)}）</div>`);
     rows.push(`<div><span class="lg-dot" style="background:#e03131"></span>病院・診療所</div>`);
     rows.push(`<div class="sub">押すと、くわしい情報と登録のボタンが出ます</div>`);
   }
@@ -710,11 +617,9 @@ function hospPopup(H) {
 }
 function stopPopup(id) {
   const g = trip.stopG(id);
-  const sta = S.rail.stations.find((s) => s.stop === id);
   return `<div class="pp">
     <div class="pp-kind" style="color:${COLORS[g]}">かわまるのバス停・${esc(S.data.districts[g].name)}</div>
     <div class="pp-name">${esc(stopName(id))}</div>
-    ${sta ? `<div class="pp-row"><span class="ic ic-train"></span>${esc(sta.name)}（${esc(S.rail.lines[sta.line].name)}）のそば</div>` : ""}
     <button type="button" class="pp-btn go" data-s="${id}">家の近くのバス停に登録する</button></div>`;
 }
 function openPopup(lngLat, html) {
@@ -736,16 +641,14 @@ async function initMap() {
   await new Promise((r) => map.on("load", r));
   map.addImage("pin-home", await pin("home-variant", "#343a40"));
   map.addImage("pin-hosp", await pin("hospital-building", "#c92a2a"));
-  map.addImage("pin-train", await pin("train", "#495057"));
   for (const g of Object.keys(GROUP_ICON)) map.addImage("pin-" + g, await pin(GROUP_ICON[g], GROUP_COLOR[g]));
   map.addImage("hosp", await icon("hospital-building", "#fff", "#e03131", 32));
   for (const g of Object.keys(d.districts)) map.addImage("stop-" + g, await stopIcon(COLORS[g]));
-  map.addImage("station", await icon("train", "#fff", "#495057", 30));
   for (const s of d.spots) if (!map.hasImage("k-" + s.kind)) map.addImage("k-" + s.kind, await icon(KIND_ICON[s.kind] || "map-marker", "#fff", GROUP_COLOR[s.group], 30));
 
   // かわまるの地区 1〜3 と市中心部（市の紹介ページの区域図を、町丁の境界で組み立てたもの）
   const AREA_COLOR = Object.assign({ c: "#adb5bd" }, COLORS);
-  const area = S.area || fc([]);
+  const area = fc((S.area ? S.area.features : []).filter((f) => f.properties.g === G));   // 地区2 だけ
   for (const f of area.features) f.properties.color = AREA_COLOR[f.properties.g];
   map.addSource("area", { type: "geojson", data: area });
   map.addLayer({ id: "area-f", type: "fill", source: "area", paint: { "fill-color": ["get", "color"], "fill-opacity": ["match", ["get", "g"], "c", 0.18, 0.07] } });
@@ -760,40 +663,22 @@ async function initMap() {
   map.addLayer({ id: "area-name", type: "symbol", source: "area-name", maxzoom: 13.5, layout: { "text-field": ["get", "name"], "text-size": 15, "text-font": ["Noto Sans Bold"], "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": ["get", "color"], "text-halo-color": "#fff", "text-halo-width": 2 } });
 
-  // 鉄道（JR川越線・東武東上線）
-  const rl = [];
-  for (const [k, segs] of Object.entries(S.rail.shapes)) for (const c of segs) rl.push({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: { color: S.rail.lines[k].color } });
-  map.addSource("rail", { type: "geojson", data: fc(rl) });
-  map.addLayer({ id: "rail-l", type: "line", source: "rail", layout: { visibility: "none", "line-cap": "round" }, paint: { "line-color": ["get", "color"], "line-width": 3.5, "line-opacity": 0.75 } });
-  // 駅（同じ名前の駅は 1 つにまとめる。川越駅は JR と東武）
-  const staF = [];
-  for (const [i, st] of S.rail.stations.entries()) {
-    const f = staF.find((x) => x.properties.name === st.name);
-    if (f) { f.properties.lines += "・" + S.rail.lines[st.line].name; continue; }
-    staF.push(pt([st.lon, st.lat], { i, name: st.name, lines: S.rail.lines[st.line].name, stop: st.stop || "" }));
-  }
-  map.addSource("stations", { type: "geojson", data: fc(staF) });
-  map.addLayer({ id: "stations", type: "symbol", source: "stations", layout: {
-    "icon-image": "station", "icon-size": 0.9, "icon-allow-overlap": true, "icon-ignore-placement": true,
-    "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", "text-font": ["Noto Sans Bold"], "text-allow-overlap": true, "text-ignore-placement": true },
-    paint: { "text-color": "#343a40", "text-halo-color": "#fff", "text-halo-width": 1.6 } });
-
   // 寄り道のスポット（はじめは出さない）
-  map.addSource("spots", { type: "geojson", data: fc(d.spots.map((s, i) => pt([s.lon, s.lat], { icon: "k-" + s.kind, name: s.name || s.label, label: s.label, g: S.spotG[i] }))) });
+  map.addSource("spots", { type: "geojson", data: fc(d.spots.map((s, i) => pt([s.lon, s.lat], { icon: "k-" + s.kind, name: s.name || s.label, label: s.label, g: S.spotG[i] })).filter((f) => f.properties.g === G)) });
   map.addLayer({ id: "spots", type: "symbol", source: "spots", layout: { visibility: "none",
     "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 16, 0.75], "icon-allow-overlap": true,
     "text-field": ["step", ["zoom"], "", 15.5, ["get", "name"]], "text-size": 10, "text-offset": [0, 1.3], "text-anchor": "top", "text-font": ["Noto Sans Regular"], "text-optional": true },
     paint: { "text-color": "#495057", "text-halo-color": "#fff", "text-halo-width": 1.2 } });
   // かわまるのバス停（全部）
   const stopF = [];
-  for (const [g, x] of Object.entries(d.districts)) for (const s of x.stops) stopF.push(pt([d.stops[s].lon, d.stops[s].lat], { id: s, g, name: d.stops[s].name }));
+  for (const s of d.districts[G].stops) stopF.push(pt([d.stops[s].lon, d.stops[s].lat], { id: s, g: G, name: d.stops[s].name }));
   map.addSource("stops", { type: "geojson", data: fc(stopF) });
   map.addLayer({ id: "stops", type: "symbol", source: "stops", layout: {
     "icon-image": ["concat", "stop-", ["get", "g"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.35, 15, 0.75], "icon-allow-overlap": true,
     "text-field": ["step", ["zoom"], "", 15, ["get", "name"]], "text-size": 10.5, "text-offset": [0, 1.1], "text-anchor": "top", "text-font": ["Noto Sans Regular"], "text-optional": true },
     paint: { "text-color": "#343a40", "text-halo-color": "#fff", "text-halo-width": 1.3 } });
   // 病院・診療所（医療情報ネット）
-  map.addSource("hosps", { type: "geojson", data: fc(S.med.list.map((x) => pt([x.lon, x.lat], { id: x.id, name: x.name, kind: x.kind, g: x.g }))) });
+  map.addSource("hosps", { type: "geojson", data: fc(S.med.list.filter((x) => x.g === G).map((x) => pt([x.lon, x.lat], { id: x.id, name: x.name, kind: x.kind, g: x.g }))) });
   map.addLayer({ id: "hosps", type: "symbol", source: "hosps", layout: {
     "icon-image": "hosp",
     "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.45, 15, 0.85], "icon-allow-overlap": true,
@@ -801,8 +686,7 @@ async function initMap() {
     paint: { "text-color": "#c92a2a", "text-halo-color": "#fff", "text-halo-width": 1.4 } });
 
   // 経路。乗り物ごとに描き分ける
-  //   デマンドバス: 白いふちの太い線＋進む向きの矢印 ／ 電車: 線の色＋白い破線（線路）が流れる
-  //   タクシー: 灰色の長い破線 ／ 歩き: 小さな三角を並べる
+  //   デマンドバス: 白いふちの太い線＋進む向きの矢印 ／ 歩き: 小さな三角を並べる
   map.addImage("bus-arrow", await (async () => {
     const img = await svgImg("play", "#fff", 28);
     const c = document.createElement("canvas"); c.width = c.height = 28;
@@ -812,12 +696,6 @@ async function initMap() {
   map.addSource("route", { type: "geojson", data: fc([]) });
   const legColor = ME;
   const isK = (k) => ["==", ["get", "kind"], k];
-  map.addLayer({ id: "route-taxi", type: "line", source: "route", filter: isK("taxi"),
-    layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#495057", "line-width": 4, "line-dasharray": [3, 1.6] } });
-  map.addLayer({ id: "route-train", type: "line", source: "route", filter: isK("train"),
-    layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 8 } });
-  map.addLayer({ id: "route-ties", type: "line", source: "route", filter: isK("train"),
-    layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 3, "line-dasharray": [2, 2] } });
   map.addLayer({ id: "route-bus-case", type: "line", source: "route", filter: isK("bus"),
     layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 13 } });
   map.addLayer({ id: "route-bus", type: "line", source: "route", filter: isK("bus"),
@@ -846,73 +724,47 @@ async function initMap() {
     "text-field": ["get", "label"], "text-size": 12, "text-anchor": "top", "text-offset": [0, 0.3], "text-font": ["Noto Sans Bold"], "text-allow-overlap": false, "text-optional": true },
     paint: { "text-color": "#212529", "text-halo-color": "#fff", "text-halo-width": 1.8 } });
 
-  map.moveLayer("stations", "route-taxi");   // 駅はバス停・病院より上、経路の線より下
   map.moveLayer("area-name");
   const vis = (ids, on) => ids.forEach((id) => map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
   $("ly-stops").onchange = (e) => vis(["stops"], e.target.checked);
   $("ly-hosps").onchange = (e) => vis(["hosps"], e.target.checked);
   $("ly-spots").onchange = (e) => vis(["spots"], e.target.checked);
-  $("ly-sta").onchange = (e) => vis(["stations"], e.target.checked);
-  $("ly-rail").onchange = (e) => vis(["rail-l"], e.target.checked);
 
   map.on("click", "hosps", (e) => { const f = e.features[0]; openPopup(f.geometry.coordinates, hospPopup(medOf(f.properties.id))); });
   map.on("click", "stops", (e) => {
-    if (map.queryRenderedFeatures(e.point, { layers: ["hosps", "stations"] }).length) return;
+    if (map.queryRenderedFeatures(e.point, { layers: ["hosps"] }).length) return;
     const f = e.features[0]; openPopup(f.geometry.coordinates, stopPopup(f.properties.id));
   });
   map.on("click", "spots", (e) => {
     if (map.queryRenderedFeatures(e.point, { layers: ["hosps", "stops"] }).length) return;
     const f = e.features[0]; openPopup(f.geometry.coordinates, `<div class="pp"><div class="pp-kind">${esc(f.properties.label)}</div><div class="pp-name">${esc(f.properties.name)}</div><div class="pp-src">出典: OpenStreetMap</div></div>`);
   });
-  map.on("click", "stations", (e) => {
-    const f = e.features[0], p = f.properties;
-    openPopup(f.geometry.coordinates, `<div class="pp"><div class="pp-kind" style="color:#495057">駅・${esc(p.lines)}</div><div class="pp-name">${esc(p.name)}</div>
-      ${p.stop ? `<div class="pp-row">かわまるの乗り場: ${esc(stopName(p.stop))}（${esc(S.data.districts[trip.stopG(p.stop)].name)}）</div>
-        <button type="button" class="pp-btn go" data-s="${p.stop}">この乗り場を家の近くのバス停に登録する</button>` : `<div class="pp-row sub">かわまるの乗り場はありません（市中心部）。乗り換えに使います。</div>`}
-      <div class="pp-src">出典: 公共交通オープンデータセンター（駅・列車時刻表）</div></div>`);
-  });
-  for (const l of ["hosps", "stops", "spots", "stations"]) {
+  for (const l of ["hosps", "stops", "spots"]) {
     map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer");
     map.on("mouseleave", l, () => map.getCanvas().style.cursor = "");
   }
-
-  // 進む向きに動かす: 電車の白い破線・タクシーの破線（破線をずらす）。かわまると歩きは動かさない
-  const N = 16;
-  const TIES = Array.from({ length: N }, (_, i) => { const f = (i / N) * 4; return f < 2 ? [0, f, 2, 2 - f] : [f - 2, 2, 4 - f, 0]; });
-  let k = -1;
-  // タクシー: 長い破線（3, 1.6）をずらしていく
-  const TAXI = Array.from({ length: N }, (_, i) => { const L = 4.6, f = (i / N) * L; return f < 1.6 ? [0, f, 3, 1.6 - f] : [f - 1.6, 1.6, L - f, 0]; });
-  const ants = (ts) => {
-    const n = Math.floor(ts / 80) % N;
-    if (n !== k) { k = n; map.setPaintProperty("route-ties", "line-dasharray", TIES[n]); map.setPaintProperty("route-taxi", "line-dasharray", TAXI[n]); }
-    requestAnimationFrame(ants);
-  };
-  requestAnimationFrame(ants);
 }
 
 async function main() {
   const get = (p) => fetch(p).then((r) => r.ok ? r.json() : null).catch(() => null);
-  [S.data, S.med, S.rail, S.walk, S.area] = await Promise.all([get("data/kawagoe.json"), get("data/med.json"), get("data/rail.json"), get("data/walk.json"), get("data/area.json")]);
+  [S.data, S.med, S.walk, S.area] = await Promise.all([get("data/kawagoe.json"), get("data/med.json"), get("data/walk.json"), get("data/area.json")]);
   S.walk = S.walk || { p: {}, c: {} };
-  const gs = Object.keys(S.data.districts);
-  const gg = await Promise.all(gs.map((g) => get(`data/geom_${g}.json`)));
-  gs.forEach((g, i) => S.geom[g] = gg[i] || {});
-  trip = new Trip({ data: S.data, med: S.med, rail: S.rail, walk: S.walk });
+  S.geom[G] = (await get(`data/geom_${G}.json`)) || {};
+  // 電車は使わない（経路の計算に空の時刻表を渡す）
+  const rail = { stations: [], trains: { W: [], H: [] }, lines: {}, transfer: { walk: {}, same: [] } };
+  trip = new Trip({ data: S.data, med: S.med, rail, walk: S.walk });
   S.spotG = S.data.spots.map(spotDistrict);
-  $("dur").innerHTML = `<option value="">えらぶ</option>` + DURS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
   $("from").onchange = () => setStop($("from").value);
   $("to").onchange = () => setHosp($("to").value);
-  $("dur").onchange = () => { S.dur = $("dur").value ? +$("dur").value : null; syncForm(); };
   $("date").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "date" ? openPop("date") : closePop();
   $("time").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "time" ? openPop("time") : closePop();
   $("pop-close").onclick = closePop;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
-  fillSamples();
+  setDefault();   // はじめから条件を入れておく
   syncForm();
   await initMap();
-  // はじめはサンプルを選ばない（自分で入力する）。地図は地区のエリア全体がちょうど収まるように寄せる
   drawTrace();
-  fitArea();
+  fitCoords(S.coords);
   window.S = S; window.map = map; window.trip = trip; window.READY = true;
 }
 main();
