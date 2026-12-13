@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>デマンド交通 寄り道提案ナビ</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<!-- ロゴの字（Zen Maru Gothic、ロゴに使う字だけを読み込む） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap&text=%E3%83%87%E3%83%9E%E3%83%B3%E3%83%89%E4%BA%A4%E9%80%9A%E5%AF%84%E3%82%8A%E9%81%93%E6%8F%90%E6%A1%88%E3%83%8A%E3%83%93">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +16,8 @@
   <!-- 左端のペイン: 名前と「このサービスについて」、1. 条件（はじめから入れておく）、2. 帰りの経路の候補 -->
   <aside class="pane" id="pane">
     <div class="brand">
-      <h1><a href="./" class="home">デマンド交通 寄り道提案ナビ</a></h1>
+      <!-- ロゴ: オレンジのワゴン車の側面に名前 -->
+      <h1><a href="./" class="home logo" aria-label="デマンド交通 寄り道提案ナビ"><span class="van"><span class="k">デマンド交通</span><span class="m">寄り道提案ナビ</span><span class="w l"></span><span class="w r"></span></span></a></h1>
       <a class="about" href="about.html"><span class="ic ic-information-outline"></span>このサービスについて</a>
     </div>
     <h2 class="pane-h step"><span class="no">1</span>シミュレーション条件設定</h2>
