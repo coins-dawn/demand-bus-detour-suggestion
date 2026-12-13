@@ -67,7 +67,7 @@ html, body { margin: 0; height: 100%; font-family: "Hiragino Sans", "Noto Sans J
 .cond .fld.wide .lb { grid-column: 2 / 4; }
 .cond .fld.wide .pick, .cond .fld.wide select { grid-column: 3; }
 /* 結果の見出し: 病院 → 家、診察が終わる時刻 */
-#res[hidden] { display: none; }
+#res[hidden], #v-empty[hidden] { display: none; }
 
 h2 { font-size: 16px; margin: 18px 0 4px; display: flex; align-items: center; gap: 6px; }
 .sub { font-size: 12px; color: var(--sub); margin: 0 0 8px; line-height: 1.5; }

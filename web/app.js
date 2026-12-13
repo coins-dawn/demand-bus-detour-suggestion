@@ -489,6 +489,7 @@ function chipsOf(items, opts) {
 function setView(v) {
   S.view = v;
   $("res").hidden = v !== "back";
+  $("v-empty").hidden = v === "back";
 }
 
 // ------------------------------------------------------------------ 地図の部品
