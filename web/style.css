@@ -196,9 +196,6 @@ button { font: inherit; cursor: pointer; }
 .rt-time { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
 .rt-time .ar { color: #adb5bd; font-weight: 400; margin: 0 2px; }
 .rt-dur { font-size: 13px; color: var(--sub); margin-top: 2px; }
-.rt-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.rt-chips span { font-size: 11px; font-weight: 600; background: #f1f3f5; color: var(--ink); border-radius: 4px; padding: 2px 7px; }
-.rt-chips .safe { background: #e6f4ea; color: var(--ok); } .rt-chips .risk { background: #fff4e0; color: var(--warn); }
 .rt { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px 4px; margin-bottom: 14px; }
 .rt-node, .rt-seg { display: grid; grid-template-columns: 46px 30px 1fr; }
 .rt-t { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1.35; padding-top: 4px; display: flex; flex-direction: column; }
@@ -305,7 +302,6 @@ form select:invalid, form select.empty { color: #868e96; }
 .opt.acc.open .acc-arrow { transform: rotate(-90deg); }
 .opt.acc .acc-sum { font-size: 13px; color: var(--sub); margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .opt.acc .acc-sum b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
-.opt.acc .acc-sum .rt-chips { margin: 0; }
 .opt.acc .acc-b { display: none; padding: 0 10px 10px; }
 .opt.acc.open .acc-b { display: block; }
 .opt.acc .acc-b .rt { margin: 4px 0 0; border: 0; padding: 0 0 0 0; }
@@ -355,7 +351,6 @@ form select:invalid, form select.empty { color: #868e96; }
 .tp-tags .tag .ic { width: 14px; height: 14px; }
 .tp-tags .tag.rest { background: #f6ece5; color: var(--rest); } .tp-tags .tag.errand { background: #e6f4ea; color: var(--errand); } .tp-tags .tag.sit { background: #e7f0fa; color: var(--sit); }
 .tp-tags .tag.safe { background: #e6f4ea; color: var(--ok); } .tp-tags .tag.risk { background: #fff4e0; color: var(--warn); }
-.tp-head .rt-chips { margin-top: 6px; }
 .tp-head .note { font-size: 12px; color: var(--sub); margin: 6px 0 0; }
 .ic-hamburger { --m: url(icons/hamburger.svg); }
 .ic-silverware-fork-knife { --m: url(icons/silverware-fork-knife.svg); }

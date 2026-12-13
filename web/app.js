@@ -415,7 +415,6 @@ function panel(o) {
       <div class="tp-time">${fmt(t0)} <span class="ar">→</span> ${fmt(t1)} <span class="tp-dur">(${dur(t1 - t0)})</span></div>
       <div class="tp-ttl">${ttl}</div>
       <div class="tp-tags">${tag}</div>
-      <div class="rt-chips">${chipsOf(items)}</div>
       ${note}</div>
     ${rtHtml(items)}`;
 }
@@ -478,12 +477,6 @@ function rtRow(x, i, items) {
     ${x.subs.map((t) => `<div class="rt-sub">${t}</div>`).join("")}</div></div>`;
   }
 const rtHtml = (items) => `<div class="rt">${items.map((x, i) => rtRow(x, i, items)).join("")}</div>`;
-function chipsOf(items, opts) {
-  const walk = items.filter((x) => x.mode === "walk" && !x.label).reduce((a, x) => a + x.sec, 0);
-  const nBus = items.filter((x) => x.mode === "bus").length, nSpot = items.filter((x) => x.type === "spot").length;
-  return [nBus ? `デマンドバス ${nBus}回` : "", walk ? `徒歩 ${mins(walk)}分` : "", nSpot ? `寄り道 ${nSpot}か所` : ""]
-    .filter(Boolean).map((c) => `<span>${c}</span>`).join("");
-}
 
 // 結果の切り替え: form（条件がそろう前）／back（候補）
 function setView(v) {
