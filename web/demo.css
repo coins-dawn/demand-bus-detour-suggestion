@@ -1,6 +1,6 @@
-/* プレゼンテーション: 画面の下にナレーションの帯、前面にスライド、注目させるところを枠で囲む
+/* プレゼンテーション: 前面にスライド、注目させるところを枠で囲み、横の吹き出しで説明する。画面の下は操作のボタンだけの帯
    動画に撮ることを前提に、1280×720 のスライドを画面の大きさに合わせて拡大縮小する */
-:root { --nar: clamp(96px, 11vh, 128px); --hi: #1c7ed6; }
+:root { --nar: 52px; --hi: #1c7ed6; }
 
 /* 起動ボタン（ロゴのすぐ下、「このサービスについて」と並べる） */
 .brand-links { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
@@ -17,9 +17,9 @@ body.demo .pane { scroll-behavior: smooth; }
 .demo-block { position: fixed; left: 0; right: 0; top: 0; bottom: var(--nar); z-index: 50; display: none; cursor: default; }
 body.demo .demo-block { display: block; }
 
-/* ナレーションの帯（サービスの下） */
-.nar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nar); z-index: 90; display: none; align-items: center; gap: 22px;
-  padding: 0 28px 0 32px; background: #1d2329; color: #f1f3f5; box-shadow: 0 -4px 18px rgba(0,0,0,.18); transition: transform .35s ease; }
+/* 操作の帯（サービスの下）: 前後・一時停止・終わるのボタンだけ */
+.nar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nar); z-index: 90; display: none; align-items: center; justify-content: center; gap: 22px;
+  padding: 0 28px; background: #1d2329; color: #f1f3f5; box-shadow: 0 -4px 18px rgba(0,0,0,.18); transition: transform .35s ease; }
 /* 文章を出さない段（表紙と 4 枚のスライド）: 帯は下に隠れて進み具合の線だけ残し、スライドを画面いっぱいに。
    下の端に矢印を寄せると帯が出る（一時停止などの操作のため） */
 body.demo.quiet .stage-wrap { bottom: 0; }
@@ -28,19 +28,30 @@ body.demo.quiet .nar:hover, body.demo.quiet .nar:focus-within { transform: none;
 body.demo.quiet .nar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; }
 body.demo .nar { display: flex; }
 .nar .bar { position: absolute; left: 0; top: 0; height: 4px; width: 0; background: var(--brand); transition: width .4s linear; }
-.nar .chap { flex: none; min-width: 92px; padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,.08); color: #ffc078;
-  font-size: clamp(13px, 1.5vh, 17px); font-weight: 700; text-align: center; letter-spacing: .08em; }
-.nar .txt { flex: 1 1 auto; font-size: clamp(16px, 2.25vh, 27px); line-height: 1.55; letter-spacing: .02em; text-align: center; transition: opacity .3s; }
-.nar .txt.fade { opacity: 0; }
-.nar .txt b { color: #ffa94d; font-weight: 700; }
-.nar .txt .s { display: inline-block; }   /* 一文ずつ塊にして、折り返しが文と文のあいだで起きるように */
-.nar .ctl { flex: none; display: flex; gap: 6px; align-items: center; opacity: .55; transition: opacity .2s; }
+.nar .ctl { flex: none; display: flex; gap: 6px; align-items: center; opacity: .7; transition: opacity .2s; }
 .nar .ctl:hover { opacity: 1; }
 .nar .ctl button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; border: 1px solid rgba(255,255,255,.18);
   background: rgba(255,255,255,.06); color: #f1f3f5; cursor: pointer; padding: 0; }
 .nar .ctl button:hover { background: rgba(255,255,255,.16); }
 .nar .ctl .ic { width: 18px; height: 18px; }
 .nar .ctl .cnt { min-width: 52px; text-align: center; font-size: 12px; color: #adb5bd; font-variant-numeric: tabular-nums; }
+
+/* 説明の吹き出し: 注目させるところの横に出て、しっぽで指す（data-side は、相手から見た吹き出しの向き） */
+.d-tip { position: fixed; left: 0; top: 0; z-index: 66; width: max-content; max-width: min(400px, 30vw); padding: 14px 20px 15px;
+  background: #fff; color: var(--ink); border: 2px solid var(--hi); border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(16,42,67,.22), 0 2px 6px rgba(16,42,67,.1);
+  font-size: clamp(15px, 1.8vh, 21px); line-height: 1.6; font-weight: 600; letter-spacing: .01em;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s, visibility 0s .25s, left .35s, top .35s; }
+.d-tip.on { opacity: 1; visibility: visible; transition: opacity .25s, left .35s, top .35s; }
+.d-tip-txt .s { display: block; text-wrap: pretty; word-break: auto-phrase; }
+.d-tip-txt .s + .s { margin-top: 6px; }
+.d-tip-txt .nw { white-space: nowrap; }
+.d-tip-txt b { color: var(--brand-dark); font-weight: 800; }
+.d-tip-tail { position: absolute; width: 16px; height: 16px; background: #fff; border: 2px solid var(--hi); display: none; }
+.d-tip[data-side="right"] .d-tip-tail { display: block; left: -10px; margin-top: -8px; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.d-tip[data-side="left"] .d-tip-tail { display: block; right: -10px; margin-top: -8px; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.d-tip[data-side="bottom"] .d-tip-tail { display: block; top: -10px; margin-left: -8px; border-width: 2px 0 0 2px; transform: rotate(45deg); }
+.d-tip[data-side="top"] .d-tip-tail { display: block; bottom: -10px; margin-left: -8px; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
 /* 注目させるところ: 青い枠が点滅する（いくつでも） */
 .demo-hi { position: fixed; z-index: 60; pointer-events: none; border: 3px solid var(--hi); border-radius: 12px;
@@ -89,7 +100,9 @@ body.demo .demo-cur.on { display: block; }
 .slide.title .d-tag { margin-top: 34px; font-family: "ZMG Demo", "Hiragino Maru Gothic ProN", sans-serif; font-size: 34px; font-weight: 700; line-height: 1.5; }
 .slide.title .d-tag em { font-style: normal; color: var(--brand-dark); }
 .slide.title .d-by { margin-top: 56px; font-size: 22px; line-height: 1.8; color: var(--sub); letter-spacing: .04em; }
-.slide.title.closing .credit { margin-top: 34px; font-size: 15px; line-height: 1.8; color: var(--sub); text-align: left; }
+.slide.title.closing .d-try { margin-top: 26px; font-size: 20px; font-weight: 700; color: var(--ink); }
+.slide.title.closing .d-try span { display: block; margin-top: 4px; font-size: 17px; font-weight: 600; color: var(--hi); letter-spacing: .02em; }
+.slide.title.closing .credit { margin-top: 30px; font-size: 15px; line-height: 1.8; color: var(--sub); text-align: left; }
 .slide.title.closing .credit b { color: var(--ink); margin-right: .5em; }
 
 /* 1. 背景: 大きな数字と、行き先の横棒 */

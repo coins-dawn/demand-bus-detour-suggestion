@@ -31,10 +31,8 @@
   const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
   const block = el(`<div class="demo-block" aria-hidden="true"></div>`);
   const wrap = el(`<div class="stage-wrap" aria-live="polite"><div class="stage" id="demo-stage"></div></div>`);
-  const nar = el(`<div class="nar" role="region" aria-label="プレゼンテーションのナレーション">
+  const nar = el(`<div class="nar" role="region" aria-label="プレゼンテーションの操作">
       <div class="bar"></div>
-      <div class="chap"></div>
-      <div class="txt"></div>
       <div class="ctl">
         <button type="button" data-a="prev" title="ひとつ前へ（←）">${I("skip-previous")}</button>
         <button type="button" data-a="pause" title="一時停止（スペース）">${I("pause")}</button>
@@ -43,7 +41,9 @@
         <button type="button" data-a="end" title="プレゼンテーションを終わる（Esc）">${I("close")}</button>
       </div></div>`);
   const cur = el(`<div class="demo-cur"></div>`);
-  document.body.append(block, wrap, nar, cur);
+  // 説明の吹き出し（注目させるところの横に出し、しっぽで指す）
+  const tip = el(`<div class="d-tip" role="status" aria-live="polite"><div class="d-tip-txt"></div><i class="d-tip-tail"></i></div>`);
+  document.body.append(block, wrap, nar, cur, tip);
   const stage = wrap.querySelector(".stage");
   const his = [];   // 枠（いくつでも）
 
@@ -178,6 +178,7 @@
     return `<section class="slide title closing" data-id="end">
       <div class="rise" style="--d:0">${LOGO}</div>
       <div class="d-tag rise" style="--d:1">${TAG}</div>
+      <div class="d-try rise" style="--d:1.6">病院や日付、時刻を変えて、ほかの帰り方も試してみてください<span>https://coins-dawn.github.io/demand-bus-detour-suggestion/</span></div>
       <div class="credit rise" style="--d:2">
         <div><b>デマンド交通</b>かわまる 運行情報・乗降実績（埼玉県川越市、提供 順風路株式会社）公共交通オープンデータセンター、CC BY 4.0</div>
         <div><b>病院・診療所</b>医療情報ネット（厚生労働省）公共データ利用規約 第1.0版</div>
@@ -226,6 +227,7 @@
       h.style.left = (r.left - p) + "px"; h.style.top = top + "px";
       h.style.width = (r.width + 2 * p) + "px"; h.style.height = Math.max(0, bot - top) + "px";
     });
+    placeTip(window.innerHeight - (document.body.classList.contains("quiet") ? 0 : nar.offsetHeight));
   }
   let curXY = null;
   function curTo(x, y) {
@@ -248,14 +250,58 @@
     if (ok() && fn) await fn();
   }
   const curOff = () => { cur.classList.remove("on"); };
-  // 「。」で切って一文ずつ塊にする。長い一文は「｜」を書いておくと、そこでも切れる（折り返しの位置）
-  const bySentence = (html) => html.split("。").filter((t) => t.trim()).map((t) => t + "。").flatMap((t) => t.split("｜"))
-    .filter((t) => t.trim()).map((t) => `<span class="s">${t}</span>`).join("");
-  function say(chap, html) {
-    const t = nar.querySelector(".txt");
-    nar.querySelector(".chap").textContent = chap;
-    t.classList.add("fade");
-    setTimeout(() => { t.innerHTML = bySentence(html); t.classList.remove("fade"); }, 180);
+  // ---------------------------------------------------------------- 吹き出し
+  // 段の説明は、画面の下ではなく、注目させるところの横に出す（説明と画面を行き来させない）。
+  // 置き場所は 右 → 左 → 下 → 上 の順に、はみ出さないところ。どこにも入らない大きな相手（左右の地図など）は、相手の中の上のほう。
+  let tipAt = null, tipSide = null, tipAlign = "center", tipSeq = 0, tipFresh = true;
+  // 一文ずつ行を分ける。「75 か所」「53分」「11:00 の便」のような数と単位は、途中で折り返さない
+  const bySentence = (html) => html.replace(/｜/g, "").replace(/\d[\d,.:]*(?:\s?(?:か所|分|件|人|%))?/g, (m) => `<span class="nw">${m}</span>`)
+    .split("。").filter((t) => t.trim()).map((t) => `<span class="s">${t}。</span>`).join("");
+  function tipSay(st) {
+    const seq = ++tipSeq, html = st && !st.slide && st.html ? st.html() : "";
+    tip.classList.remove("on"); tipAt = null;
+    if (!html) return;
+    setTimeout(() => {   // 消えてから中身を入れ替える
+      if (seq !== tipSeq || !D.on) return;
+      tip.querySelector(".d-tip-txt").innerHTML = bySentence(html);
+      const o = st.tip || {};
+      tipAt = o.at || (() => (marks ? marks() : []));
+      tipSide = o.side || null; tipAlign = o.align || "center"; tipFresh = true;
+    }, 220);
+  }
+  function unionRect(list) {
+    const rs = list.filter(Boolean).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+    if (!rs.length) return null;
+    const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top));
+    const rr = Math.max(...rs.map((r) => r.right)), b = Math.max(...rs.map((r) => r.bottom));
+    return { left: l, top: t, right: rr, bottom: b };
+  }
+  function placeTip(lim) {
+    let r = null;
+    if (tipAt) { const a = tipAt(); r = unionRect(Array.isArray(a) ? a : [a]); }
+    if (r) { r.top = Math.max(0, r.top); r.bottom = Math.min(lim, r.bottom); if (r.bottom - r.top < 8) r = null; }
+    if (!r) { tip.classList.remove("on"); tipFresh = true; return; }
+    const W = window.innerWidth, m = 14, g = 26, bw = tip.offsetWidth, bh = tip.offsetHeight;
+    const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    const cyx = (v, a, b) => Math.max(a, Math.min(v, b));
+    const y0 = cyx(tipAlign === "top" ? r.top + 56 : cy - bh / 2, m, lim - bh - m), x0 = cyx(cx - bw / 2, m, W - bw - m);
+    const at = {
+      right: () => r.right + g + bw <= W - m && [r.right + g, y0],
+      left: () => r.left - g - bw >= m && [r.left - g - bw, y0],
+      bottom: () => r.bottom + g + bh <= lim - m && [x0, r.bottom + g],
+      top: () => r.top - g - bh >= m && [x0, r.top - g - bh],
+      inside: () => [x0, cyx(r.top + 64, m, lim - bh - m)],
+    };
+    let side = "inside", pos = null;
+    for (const s of [tipSide, "right", "left", "bottom", "top", "inside"]) { if (s && (pos = at[s]())) { side = s; break; } }
+    if (tipFresh) tip.style.transition = "none";   // 出たばかりのときは、前の場所から滑らせない
+    tip.dataset.side = side;
+    tip.style.left = Math.round(pos[0]) + "px"; tip.style.top = Math.round(pos[1]) + "px";
+    const tail = tip.querySelector(".d-tip-tail");   // しっぽは相手の真ん中を指す
+    if (side === "right" || side === "left") { tail.style.top = cyx(cy - pos[1], 22, bh - 22) + "px"; tail.style.left = ""; }
+    else if (side === "top" || side === "bottom") { tail.style.left = cyx(cx - pos[0], 22, bw - 22) + "px"; tail.style.top = ""; }
+    if (tipFresh) { void tip.offsetWidth; tip.style.transition = ""; tipFresh = false; }
+    tip.classList.add("on");
   }
 
   // ---------------------------------------------------------------- 画面を整える
@@ -349,9 +395,9 @@
         return `たとえば${esc(o.spot.s.name || o.spot.s.label)}で ${dur(o.stay)} 過ごし、${b ? fmt(b.t) + " の便で" : ""}帰ります。帰りの便を遅めにしたぶん、｜<b>診察が ${dur(o.slack || 0)} のびても間に合います</b>。`;
       } },
     { chap: "使い方", ms: 9000, prep: async () => { await toResults(); const i = spotIdx(); if (i >= 0 && S.backSel !== S.back.opts[i]) selectBack(i); },
-      mark: () => [$("map2")],
+      mark: () => [$("map2")], tip: { side: "left", align: "top" },
       html: () => "地図の線は<b>進む向きに流れます</b>。オレンジの実線がかわまる、点線が歩く道。右の地図で、｜病院から寄り道の場所、乗り場までの道が分かります。" },
-    { chap: "使い方", ms: 7000, prep: () => toResults(), mark: () => [$("back-tabs").querySelector(".tab.on"), $("map")],
+    { chap: "使い方", ms: 7000, prep: () => toResults(), mark: () => [$("back-tabs").querySelector(".tab.on"), $("map")], tip: { at: () => $("back-tabs") },
       act: () => pickTab(spotIdx("supermarket")),
       html: () => "タブを切り替えると、地図もその経路に変わります。" },
     { chap: "使い方", ms: 9000, prep: () => toResults(), mark: () => [fld("genre")],
@@ -359,11 +405,10 @@
         await scrollPane($("pane").firstElementChild);
         await tap($("genre"), async () => { S.genre = "sit"; syncForm(); });
         await wait(900);
-        await tap($("go"), async () => { await doSearch(); mark(() => [$("back-tabs")]); });
+        await tap($("go"), async () => { await doSearch(); await scrollPane($("spot-sec")); mark(() => [$("back-tabs")]); });
       },
       html: () => "ジャンルを<b>「座って待てる場所」</b>にすると、｜公民館や公園など、座って待てるところに絞り込めます。" },
-    { chap: "おわりに", ms: 6000, slide: "end",
-      html: () => "プレゼンテーションはここまでです。｜病院や日付、時刻を変えて、ほかの帰り方も試してみてください。" },
+    { chap: "おわりに", ms: 6000, slide: "end", quiet: true },
   ];
   const TOTAL = STEPS.reduce((a, s) => a + s.ms, 0);
 
@@ -390,7 +435,7 @@
     try { if (st.prep) await st.prep(); } catch (e) { console.error(e); }
     if (!D.on || tok !== D.token) return;
     const ms = Math.max(st.ms * 0.6, st.ms - (performance.now() - t0));   // 整えるのにかかった時間は差し引く
-    say(st.chap, st.html ? st.html() : "");
+    tipSay(st);
     if (st.mark) mark(st.mark);
     D.start = performance.now() - (st.ms - ms); D.left = ms; D.tick = performance.now();
     if (!D.hold) D.timer = setTimeout(() => go(D.i + 1), ms);   // hold: 撮るときに段を止めておく
@@ -439,7 +484,7 @@
   }
   function end() {
     D.on = false; D.token++; clearTimeout(D.timer);
-    mark(null); curOff(); hideSlides();
+    mark(null); curOff(); hideSlides(); tipSay(null);
     document.body.classList.remove("demo", "quiet");
     setTimeout(() => { for (const m of [map, map2]) if (m) m.resize(); if (S.view !== "back") fitArea(); }, 50);
   }
