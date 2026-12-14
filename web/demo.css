@@ -1,0 +1,198 @@
+/* デモモード: 画面の下にナレーションの帯、前面にスライド、注目させるところを枠で囲む
+   動画に撮ることを前提に、1280×720 のスライドを画面の大きさに合わせて拡大縮小する */
+:root { --nar: clamp(96px, 11vh, 128px); --hi: #1c7ed6; }
+
+/* 起動ボタン（ロゴのすぐ下、「このサービスについて」と並べる） */
+.brand-links { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.brand .demo-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 12px 3px 8px; border: 1px solid var(--brand); border-radius: 99px;
+  background: var(--brand); color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.brand .demo-btn .ic { width: 16px; height: 16px; }
+.brand .demo-btn:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
+.brand .demo-btn[disabled] { opacity: .5; cursor: default; }
+@media (max-width: 900px) { .brand .demo-btn { display: none; } }   /* デモは PC の画面向け */
+
+/* デモのあいだ: アプリを帯のぶんだけ縮め、さわれないようにする */
+body.demo .app { height: calc(100vh - var(--nar)); }
+body.demo .pane { scroll-behavior: smooth; }
+.demo-block { position: fixed; left: 0; right: 0; top: 0; bottom: var(--nar); z-index: 50; display: none; cursor: default; }
+body.demo .demo-block { display: block; }
+
+/* ナレーションの帯（サービスの下） */
+.nar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nar); z-index: 90; display: none; align-items: center; gap: 22px;
+  padding: 0 28px 0 32px; background: #1d2329; color: #f1f3f5; box-shadow: 0 -4px 18px rgba(0,0,0,.18); }
+body.demo .nar { display: flex; }
+.nar .bar { position: absolute; left: 0; top: 0; height: 4px; width: 0; background: var(--brand); transition: width .4s linear; }
+.nar .chap { flex: none; min-width: 92px; padding: 6px 12px; border-radius: 8px; background: rgba(255,255,255,.08); color: #ffc078;
+  font-size: clamp(13px, 1.5vh, 17px); font-weight: 700; text-align: center; letter-spacing: .08em; }
+.nar .txt { flex: 1 1 auto; font-size: clamp(16px, 2.25vh, 27px); line-height: 1.55; letter-spacing: .02em; text-align: center; transition: opacity .3s; }
+.nar .txt.fade { opacity: 0; }
+.nar .txt b { color: #ffa94d; font-weight: 700; }
+.nar .txt .s { display: inline-block; }   /* 一文ずつ塊にして、折り返しが文と文のあいだで起きるように */
+.nar .ctl { flex: none; display: flex; gap: 6px; align-items: center; opacity: .55; transition: opacity .2s; }
+.nar .ctl:hover { opacity: 1; }
+.nar .ctl button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.06); color: #f1f3f5; cursor: pointer; padding: 0; }
+.nar .ctl button:hover { background: rgba(255,255,255,.16); }
+.nar .ctl .ic { width: 18px; height: 18px; }
+.nar .ctl .cnt { min-width: 52px; text-align: center; font-size: 12px; color: #adb5bd; font-variant-numeric: tabular-nums; }
+
+/* 注目させるところ: 青い枠が点滅する（いくつでも） */
+.demo-hi { position: fixed; z-index: 60; pointer-events: none; border: 3px solid var(--hi); border-radius: 12px;
+  box-shadow: 0 0 0 4px rgba(28,126,214,.18), 0 0 22px rgba(28,126,214,.55); animation: demo-blink 1.1s ease-in-out infinite; transition: left .35s, top .35s, width .35s, height .35s; }
+@keyframes demo-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* 指のかわりの矢印（押すところへ動いて、押すと波紋が出る） */
+.demo-cur { position: fixed; z-index: 70; width: 30px; height: 30px; left: 0; top: 0; pointer-events: none; display: none;
+  background: #111; -webkit-mask: url(icons/cursor-default.svg) center / contain no-repeat; mask: url(icons/cursor-default.svg) center / contain no-repeat;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 4px rgba(0,0,0,.35));
+  transition: transform .75s cubic-bezier(.45,.05,.3,1); }
+body.demo .demo-cur.on { display: block; }
+.demo-ripple { position: fixed; z-index: 69; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; pointer-events: none;
+  border: 3px solid var(--hi); animation: demo-ripple .6s ease-out forwards; }
+@keyframes demo-ripple { from { transform: scale(.4); opacity: 1; } to { transform: scale(3.2); opacity: 0; } }
+
+/* スライド: アプリの前面（帯の上）に浮かび上がる */
+.stage-wrap { position: fixed; left: 0; right: 0; top: 0; bottom: var(--nar); z-index: 80; display: grid; place-items: center; overflow: hidden;
+  background: rgba(246,247,248,.55); backdrop-filter: blur(7px) saturate(.85); -webkit-backdrop-filter: blur(7px) saturate(.85);
+  opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+.stage-wrap.on { opacity: 1; visibility: visible; transition: opacity .6s; }
+.stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center; }
+.slide { position: absolute; inset: 0; padding: 52px 64px 40px; background: #fff; border-radius: 28px; box-shadow: 0 24px 70px rgba(31,41,51,.22), 0 2px 8px rgba(31,41,51,.08);
+  display: flex; flex-direction: column; color: var(--ink); overflow: hidden;
+  opacity: 0; transform: translateY(26px) scale(.965); transition: opacity .55s, transform .7s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.slide.on { opacity: 1; transform: none; }
+.slide.out { opacity: 0; transform: translateY(-18px) scale(.985); }
+.slide .kicker { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; padding: 5px 14px; border-radius: 99px; background: var(--me-soft); color: var(--brand-dark);
+  font-size: 17px; font-weight: 800; letter-spacing: .12em; }
+.slide .kicker .d-no { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 14px; letter-spacing: 0; }
+.slide h2 { display: block; margin: 16px 0 0; font-family: "ZMG Demo", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; font-size: 42px; font-weight: 700; line-height: 1.3; letter-spacing: .01em; }
+.slide h2 em { font-style: normal; color: var(--brand-dark); }
+.slide .body { flex: 1; min-height: 0; display: flex; gap: 40px; margin-top: 30px; }
+.slide .src { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.6; color: var(--sub); }
+.slide .ic { vertical-align: middle; }
+/* 中身は少しずつ遅れて浮かび上がる（--d で順番） */
+.slide .rise { opacity: 0; transform: translateY(14px); }
+.slide.on .rise { animation: demo-rise .6s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(.25s + var(--d, 0) * .28s); }
+@keyframes demo-rise { to { opacity: 1; transform: none; } }
+
+/* 表紙 */
+.slide.title { align-items: center; justify-content: center; text-align: center; padding: 40px 80px;
+  background: radial-gradient(120% 90% at 50% 0%, #fff4e6 0%, #fff 62%); }
+.slide.title .logo { zoom: 2.3; display: inline-block; }
+.slide.title .logo .van { font-family: "ZMG Demo", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif; }
+.slide.title .d-tag { margin-top: 34px; font-family: "ZMG Demo", "Hiragino Maru Gothic ProN", sans-serif; font-size: 34px; font-weight: 700; line-height: 1.5; }
+.slide.title .d-tag em { font-style: normal; color: var(--brand-dark); }
+.slide.title .d-sub { margin-top: 14px; font-size: 19px; color: var(--sub); }
+.slide.title.closing .credit { margin-top: 34px; font-size: 15px; line-height: 1.8; color: var(--sub); text-align: left; }
+.slide.title.closing .credit b { color: var(--ink); margin-right: .5em; }
+
+/* 表紙の絵: 病院 → 歩く → カフェ → 歩く → 乗り場 → かわまる → 家（線は進む向きに流れる） */
+.trip-ill { display: flex; align-items: center; margin-top: 46px; gap: 0; }
+.trip-ill .node { display: grid; justify-items: center; gap: 8px; width: 120px; font-size: 16px; font-weight: 700; color: var(--sub); }
+.trip-ill .d-dot { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; color: #fff; box-shadow: 0 0 0 5px #fff, 0 4px 14px rgba(0,0,0,.15); }
+.trip-ill .d-dot .ic { width: 34px; height: 34px; }
+.trip-ill svg { width: 110px; height: 20px; margin: 0 -24px; position: relative; top: -14px; overflow: visible; }
+.trip-ill .d-walk line { stroke: var(--brand); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0.1 11; animation: demo-flow-w 1.2s linear infinite; }
+.trip-ill .d-bus line.base { stroke: var(--brand); stroke-width: 10; stroke-linecap: round; }
+.trip-ill .d-bus line.dash { stroke: #fff; stroke-width: 3.5; stroke-dasharray: 9 16; animation: demo-flow-b 1s linear infinite; }
+@keyframes demo-flow-w { to { stroke-dashoffset: -11.1; } }
+@keyframes demo-flow-b { to { stroke-dashoffset: -25; } }
+
+/* 1. 背景: 大きな数字と、行き先の横棒 */
+.hero { flex: 0 0 360px; display: flex; flex-direction: column; justify-content: center; }
+.hero .d-lab { font-size: 20px; font-weight: 700; color: var(--sub); }
+.hero .num { font-size: 128px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--brand-dark); font-variant-numeric: tabular-nums; margin: 8px 0 6px; }
+.hero .num small { font-size: 56px; margin-left: 4px; }
+.hero .what { font-size: 24px; font-weight: 800; }
+.hero .am { margin-top: 26px; padding: 14px 18px; border-radius: 14px; background: var(--me-soft); font-size: 18px; line-height: 1.55; }
+.hero .am b { font-size: 30px; color: var(--brand-dark); }
+.d-bars { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.d-bars .d-ttl { font-size: 17px; font-weight: 700; color: var(--sub); margin-bottom: 4px; }
+.d-bars .row { display: grid; grid-template-columns: 250px 1fr; align-items: center; gap: 16px; font-size: 19px; }
+.d-bars .row .nm { text-align: right; font-weight: 700; line-height: 1.25; }
+.d-bars .row .nm small { display: block; font-size: 13px; font-weight: 500; color: var(--sub); }
+.d-bars .row .tr { display: flex; align-items: center; gap: 10px; }
+.d-bars .row .b { height: 24px; width: 0; border-radius: 0 4px 4px 0; background: #ced4da; transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+.d-bars .row.top .b { background: var(--brand); }
+.d-bars .row .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.d-bars .row.top .nm, .d-bars .row.top .v { font-size: 22px; }
+
+/* 2. 課題: 行きと帰りの絵と、会議録の言葉 */
+.legs { flex: 0 0 380px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+.leg { display: grid; grid-template-columns: auto 1fr; gap: 14px 16px; align-items: center; padding: 20px 22px; border-radius: 18px; border: 2px solid var(--line); background: #fff; }
+.leg .way { display: flex; align-items: center; gap: 6px; }
+.leg .way .ic { width: 30px; height: 30px; color: var(--sub); }
+.leg .way .arr { width: 20px; height: 20px; color: #adb5bd; }
+.leg .nm { font-size: 22px; font-weight: 800; }
+.leg .say { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 19px; line-height: 1.45; font-weight: 700; }
+.leg .say .ic { width: 30px; height: 30px; flex: none; }
+.leg.ok .say .ic { color: var(--ok); }
+.leg.ng { border-color: #ffc9c9; background: #fff5f5; }
+.leg.ng .say .ic { color: #e03131; }
+.recs { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
+.rec { position: relative; padding: 20px 26px 18px 26px; border-radius: 18px; background: #f8f9fa; border-left: 8px solid var(--brand); }
+.rec .who { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.rec .who b { font-size: 22px; }
+.rec .who span { font-size: 16px; color: var(--sub); }
+.rec q { display: block; margin-top: 10px; font-family: "ZMG Demo", "Hiragino Maru Gothic ProN", sans-serif; font-size: 27px; font-weight: 700; line-height: 1.5; quotes: "「" "」"; }
+.rec q mark { background: linear-gradient(transparent 58%, #ffd8a8 58%); color: inherit; }
+.rec .chip { display: inline-block; margin-top: 10px; padding: 3px 12px; border-radius: 99px; background: #fff; border: 1px solid var(--line); font-size: 16px; font-weight: 700; }
+.rec .chip b { color: var(--brand-dark); font-size: 19px; }
+.rec .d-note { margin-top: 6px; font-size: 14px; color: var(--sub); }
+
+/* 3. 提案: 3 つの手順と、時刻の帯 */
+.prop { flex: 1; display: flex; flex-direction: column; gap: 30px; }
+.steps3 { display: grid; grid-template-columns: 1fr 44px 1fr 44px 1fr; align-items: stretch; }
+.steps3 .st { padding: 20px 22px; border-radius: 18px; background: var(--me-soft); display: flex; flex-direction: column; gap: 8px; }
+.steps3 .st .hd { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 800; }
+.steps3 .st .hd .n { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 18px; flex: none; }
+.steps3 .st p { margin: 0; font-size: 18px; line-height: 1.55; color: #3d4852; }
+.steps3 .st .ics { display: flex; gap: 8px; margin-top: auto; }
+.steps3 .st .ics .ic { width: 30px; height: 30px; }
+.steps3 .d-ar { display: grid; place-items: center; color: #f0a35e; }
+.steps3 .d-ar .ic { width: 34px; height: 34px; }
+.tl { position: relative; padding: 0 10px; }
+.tl .d-ttl { font-size: 17px; font-weight: 700; color: var(--sub); margin-bottom: 12px; }
+.tl .rowt { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 14px; margin-bottom: 14px; }
+.tl .rowt .who { font-size: 18px; font-weight: 800; text-align: right; }
+.tl .track { position: relative; height: 44px; }
+.tl .seg { position: absolute; top: 0; bottom: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden;
+  clip-path: inset(0 100% 0 0); transition: clip-path .9s cubic-bezier(.2,.8,.2,1); }
+.slide.on .tl .seg { clip-path: inset(0 0 0 0); }
+.tl .seg .ic { width: 22px; height: 22px; }
+.tl .seg.k-dr { background: #e9ecef; color: #495057; }
+.tl .seg.k-wait { background: repeating-linear-gradient(135deg, #ffe3e3 0 8px, #fff5f5 8px 16px); color: #c92a2a; border: 2px dashed #ffa8a8; }
+.tl .seg.k-stay { background: #f6ece5; color: var(--rest); border: 2px solid #e0c3ad; }
+.tl .seg.k-walk { background: repeating-linear-gradient(90deg, #ffd8a8 0 6px, transparent 6px 11px); background-size: 100% 4px; background-position: center; background-repeat: no-repeat; }
+.tl .seg.k-bus { background: var(--brand); color: #fff; }
+.tl .slack { position: absolute; top: -26px; height: 20px; border: 2px solid var(--ok); border-bottom: 0; border-radius: 8px 8px 0 0; }
+.tl .slack span { position: absolute; left: 50%; top: -24px; transform: translateX(-50%); white-space: nowrap; font-size: 15px; font-weight: 800; color: var(--ok); background: #fff; padding: 0 6px; }
+.tl .d-axis { position: relative; height: 22px; margin-left: 184px; font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.tl .d-axis span { position: absolute; transform: translateX(-50%); }
+.tl .d-axis span::before { content: ""; position: absolute; left: 50%; top: -8px; height: 6px; border-left: 1px solid #adb5bd; }
+
+/* 4. 検証: データ → シミュレーション → 結果 */
+.flow4 { flex: 1; display: grid; grid-template-columns: 1.15fr 56px 1.1fr 56px 1fr; align-items: center; }
+.flow4 .col { display: flex; flex-direction: column; gap: 14px; }
+.flow4 .d-ar { display: grid; place-items: center; color: #f0a35e; }
+.flow4 .d-ar .ic { width: 40px; height: 40px; }
+.dsrc { display: grid; grid-template-columns: 52px 1fr; gap: 4px 14px; align-items: center; padding: 14px 18px; border-radius: 16px; border: 2px solid var(--line); background: #fff; }
+.dsrc .d-dot { grid-row: span 2; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; color: #fff; }
+.dsrc .d-dot .ic { width: 30px; height: 30px; }
+.dsrc b { font-size: 19px; line-height: 1.3; }
+.dsrc .desc { font-size: 15px; line-height: 1.45; color: var(--sub); }
+.dsrc.main { border-color: #ffc078; background: #fffaf3; }
+.sim { padding: 24px 24px; border-radius: 20px; background: #1d2329; color: #f1f3f5; display: flex; flex-direction: column; gap: 14px; }
+.sim .hd { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 800; color: #ffc078; }
+.sim .hd .ic { width: 30px; height: 30px; }
+.sim ol { margin: 0; padding-left: 1.3em; font-size: 17.5px; line-height: 1.6; display: flex; flex-direction: column; gap: 8px; }
+.sim ol b { color: #ffa94d; }
+.outc { padding: 18px 18px; border-radius: 18px; border: 2px solid var(--brand); background: #fff; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(247,103,7,.15); }
+.outc .hd { font-size: 16px; font-weight: 800; color: var(--brand-dark); }
+.outc .d-tm { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.outc .d-tm small { font-size: 17px; color: var(--sub); }
+.outc .d-ln { font-size: 17px; font-weight: 700; }
+.outc .ok { align-self: flex-start; padding: 2px 10px; border-radius: 99px; background: #e6f4ea; color: var(--ok); font-size: 15px; font-weight: 800; }
+.outc .tabs3 { display: flex; gap: 6px; margin-top: 4px; }
+.outc .tabs3 span { flex: 1; padding: 6px 0; border-radius: 8px; background: #f1f3f5; text-align: center; font-size: 13px; font-weight: 700; color: var(--sub); }
+.outc .tabs3 span.on { background: var(--brand); color: #fff; }
