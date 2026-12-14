@@ -23,7 +23,6 @@ const LV = [
   { t: "混んでいる", c: "#ffa94d", ink: "#7a3300" },
   { t: "とても混んでいる", c: "#e8590c", ink: "#fff" },
 ];
-const chip = (l) => `<span class="lv" style="background:${LV[l].c};color:${LV[l].ink}">${LV[l].t}</span>`;
 const BIN = 1800, T0 = 8 * 3600, T1 = 18 * 3600, NB = (T1 - T0) / BIN;
 const WD = "月火水木金土日";
 const HOLIDAYS = new Set(["20260720"]);
@@ -139,24 +138,16 @@ function stats(g) {
     bins[d.date] = b; tot[d.date] = n;
   }
   const qs = (arr) => { const s = arr.slice().sort((a, b) => a - b); return { Q: [0.33, 0.67, 0.9].map((p) => s[Math.floor(p * (s.length - 1))]), s }; };
-  const win = [];
-  for (const b of Object.values(bins)) for (let k = 1; k < NB; k++) win.push(b[k - 1] + b[k]);
-  return S.stats[g] = { bins, tot, day: qs(Object.values(tot)), win: qs(win) };
+  return S.stats[g] = { bins, tot, day: qs(Object.values(tot)) };
 }
 const level = (v, Q) => v <= Q[0] ? 0 : v <= Q[1] ? 1 : v <= Q[2] ? 2 : 3;
-function winCount(b, a) {
-  let n = 0;
-  for (let k = 0; k < NB; k++) { const t = T0 + k * BIN; if (t >= a && t < a + 3600) n += b[k]; }
-  return n;
-}
-// 帰りは、診察が終わる時刻からの 1 時間
 
-// ------------------------------------------------------------------ 吹き出し（日付のカレンダー・時刻の棒グラフ）
+// ------------------------------------------------------------------ 吹き出し（日付のカレンダー）
 function openPop(kind) {
   const anchor = $(kind);
   $("pop").hidden = false;
   $("pop").dataset.kind = kind;
-  if (kind === "date") renderCal(); else renderChart();
+  renderCal();
   const pane = $("pane"), r = anchor.getBoundingClientRect(), app = document.querySelector(".app").getBoundingClientRect();
   if (window.innerWidth > 900) {
     $("pop").style.left = (pane.offsetLeft + pane.offsetWidth + 10) + "px";
@@ -191,44 +182,6 @@ function timeChoices() {
   for (let t = 9 * 3600; t <= 17.5 * 3600; t += 1800) out.push(t);
   return out;
 }
-function renderChart() {
-  $("pop-title").textContent = "診察が終わる見込み時刻をえらぶ";
-  if (S.di < 0) { $("pop-body").innerHTML = `<p class="note big">先に日付をえらんでください。</p>`; return; }
-  const st = stats(cg()), d = day(), b = st.bins[d.date];
-  const brk = S.data.service.breaks.map(([x, y]) => [Engine.hm(x), Engine.hm(y)]);
-  const max = Math.max(6, ...b);
-  const E = S.E;
-  const inBack = (t) => E != null && t >= E && t < E + 3600;
-  let bars = "";
-  for (let k = 0; k < NB; k++) {
-    const t = T0 + k * BIN, isBrk = brk.some(([x, y]) => t >= x && t < y);
-    const cls = isBrk ? "brk" : inBack(t) ? "hl" : "";
-    bars += `<i class="${cls}" style="height:${(b[k] / max) * 100}%" title="${fmt(t)}〜 ${isBrk ? "休憩" : b[k] + "人"}"></i>`;
-  }
-  const pc = (t) => ((t - T0) / (T1 - T0)) * 100;
-  const H = S.hosp && medOf(S.hosp), hd = H && hospDay(H, d);
-  const btns = timeChoices().map((t) => {
-    const l = level(winCount(b, t), st.win.Q);   // 診察が終わってからの 1 時間
-    return `<button type="button" class="tbtn${t === E ? " sel" : ""}" data-t="${t}" style="--lv:${LV[l].c};--ink:${LV[l].ink}">${fmt(t)}</button>`;
-  }).join("");
-  const band = hd && !hd.closed ? hd.slots.map(([a, z]) => `<span class="rc" style="left:${pc(Math.max(a, T0))}%;width:${pc(Math.min(z, T1)) - pc(Math.max(a, T0))}%"></span>`).join("") : "";
-  const hnote = !H ? "" : hd.closed ? `<p class="note-card bad"><span class="ic ic-information-outline"></span>${esc(H.name)}は、この日は休診日です（医療情報ネットより）。</p>`
-    : `<div class="rcline"><i></i>${esc(H.name)}の${hd.lab}: ${slotText(hd)}（医療情報ネットより）</div>`;
-  let verdict = "";
-  if (E != null) {
-    const n2 = winCount(b, E), l2 = level(n2, st.win.Q);
-    verdict = `<div class="verdict"><div class="vrow"><span class="lab back">帰り</span>${fmt(E)} ごろから ${chip(l2)}<span class="vsub">${fmt(E)}〜${fmt(E + 3600)} に乗る人 ${n2} 人</span></div></div>`;
-  }
-  $("pop-body").innerHTML = `
-    <div class="dayline">${+d.date.slice(4, 6)}月${+d.date.slice(6)}日（${d.wd}）・${cgName()}</div>
-    ${verdict}
-    ${hnote}
-    <div class="chart"><div class="plot">${band ? `<div class="rcband">${band}</div>` : ""}<div class="bars">${bars}</div></div>
-      <div class="axis">${[8, 10, 12, 14, 16, 18].map((h) => `<span style="left:${pc(h * 3600)}%">${h}時</span>`).join("")}</div></div>
-    <div class="tbtns">${btns}</div>
-    <p class="note">棒は、この日の 30 分ごとに乗った人の数（実績）。しま模様は運転手の休憩。ボタンの色は、その時刻から 1 時間の混み具合です。${E != null ? "オレンジの棒は、診察が終わってからの 1 時間です。" : ""}</p>`;
-  $("pop-body").querySelectorAll(".tbtn").forEach((x) => x.onclick = () => { S.E = +x.dataset.t; renderChart(); syncForm(); setTimeout(closePop, 250); });
-}
 
 // ------------------------------------------------------------------ はじめに入れておく条件（地区2 の中で、帰りの寄り道がいちばんよく見える組を計算で選んだ）
 // 高階郵便局 ← やしまクリニック、7/1（水）11:00 に終わる見込み。すぐの便は運転手の休憩で 23 分待ち、1 時間あとの便までにカフェ・すし屋・スーパー・本屋で過ごせる
@@ -250,7 +203,7 @@ function syncForm() {
   const d = S.di >= 0 ? day() : null;
   $("date").textContent = d ? `${+d.date.slice(4, 6)}月${+d.date.slice(6)}日（${d.wd}）` : "えらぶ";
   $("date").classList.toggle("empty", !d);
-  $("time").textContent = S.E != null ? fmt(S.E) : "えらぶ";
+  $("time").value = S.E != null ? S.E : "";
   $("time").classList.toggle("empty", S.E == null);
   hospWarn();
   $("go").disabled = !ready();
@@ -830,7 +783,9 @@ async function main() {
   $("genre").innerHTML = `<option value="">すべて</option>` + Object.entries(GROUPS).map(([k, x]) => `<option value="${k}">${x.label}</option>`).join("");
   $("genre").onchange = () => { S.genre = $("genre").value; syncForm(); };
   $("date").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "date" ? openPop("date") : closePop();
-  $("time").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "time" ? openPop("time") : closePop();
+  // 診察が終わる見込み時刻: ただのドロップダウン（9:00〜17:30 の 30 分ごと）
+  $("time").innerHTML = `<option value="" disabled>えらぶ</option>` + timeChoices().map((t) => `<option value="${t}">${fmt(t)}</option>`).join("");
+  $("time").onchange = () => { S.E = $("time").value === "" ? null : +$("time").value; syncForm(); };
   $("pop-close").onclick = closePop;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
   $("form").onsubmit = (e) => { e.preventDefault(); search(); };
