@@ -227,7 +227,9 @@ function fitArea() {
   const cs = S.data.districts[G].stops.map((s) => [S.data.stops[s].lon, S.data.stops[s].lat]);
   for (const f of S.area ? S.area.features : []) if (f.properties.g === G)
     for (const poly of f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) cs.push(...poly[0]);
-  map.fitBounds(bbox(cs), { padding: mapPad(40), maxZoom: 14, duration: 0 });
+  // 地区の全体が地図いっぱいに入るように、余白は小さく。地区の形は、左上の「表示」の箱や左下の凡例にはかからない
+  const pad = window.innerWidth <= 900 ? 40 : { top: 40, bottom: 40, left: 40, right: 60 };
+  map.fitBounds(bbox(cs), { padding: pad, maxZoom: 14, duration: 0 });
 }
 
 // ------------------------------------------------------------------ 帰りの経路の候補（左のペインの下）
