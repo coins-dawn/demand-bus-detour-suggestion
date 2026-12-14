@@ -268,11 +268,14 @@ function setStop(id) {
   syncForm(); focusSel();
 }
 function setHosp(id) { S.hosp = id; syncForm(); focusSel(); }
-function focusSel() {
-  const cs = [];
-  if (S.stop) cs.push(xy(S.stop));
-  if (S.hosp) cs.push(xy("h" + S.hosp));
-  if (cs.length) fitCoords(cs, 15);
+// 検索の前は、地区の全体（区域とバス停）が収まるように引いておく。選んだ病院・バス停はピンで分かる
+function focusSel() { fitArea(); }
+function fitArea() {
+  if (!shown(map)) return;
+  const cs = S.data.districts[G].stops.map((s) => [S.data.stops[s].lon, S.data.stops[s].lat]);
+  for (const f of S.area ? S.area.features : []) if (f.properties.g === G)
+    for (const poly of f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates) cs.push(...poly[0]);
+  map.fitBounds(bbox(cs), { padding: mapPad(40), maxZoom: 14, duration: 0 });
 }
 
 // ------------------------------------------------------------------ 帰りの経路の候補（左のペインの下）
@@ -281,7 +284,7 @@ function clearResults() {
   S.back = S.backSel = null; S.key = "";
   setView("form");
   drawTrace();
-  if (map) splitMap(false);
+  if (map) splitMap(false).then(fitArea);
 }
 function placeName(k) {
   if (!k) return "";
@@ -309,10 +312,9 @@ async function search() {
   // 出すのは、「寄り道なし」（すぐ帰る・歩く）を 1 本と、寄り道の候補（タブ）。タクシーと「病院で待って遅い便」は出さない
   r.opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
   const plain = r.opts.find((o) => o.kind !== "spot");
-  // 寄り道の 1 番のおすすめ: 診察が 15 分以上のびても間に合うもの（なければ最初の候補）。タブの左端に置き、地図にもこれを出す
+  // 寄り道の 1 番手: 診察が 15 分以上のびても間に合うもの（なければ最初の候補）。タブの左端に置き、地図にもこれを出す（札はつけない）
   const spots = r.opts.filter((o) => o.kind === "spot");
   const rec = spots.find((o) => (o.slack || 0) >= 15 * 60) || spots[0];
-  if (rec) rec.rec = true;
   r.opts = (plain ? [plain] : []).concat(rec ? [rec] : [], spots.filter((o) => o !== rec));   // 0 番が寄り道なし、その次がおすすめ
   setView("back");
   const notes = [];
@@ -335,7 +337,7 @@ async function search() {
   $("back-tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => selectBack(+b.dataset.i));
   S.spotI = -1;
   $("back-body").onclick = (e) => { if (S.spotI >= 0 && !e.target.closest(".map-open")) selectBack(S.spotI); };
-  // はじめに選ぶのは、寄り道の 1 番のおすすめ（なければ寄り道なし）
+  // はじめに選ぶのは、寄り道の 1 番手（なければ寄り道なし）
   await splitMap(true);
   selectBack(rec ? r.opts.indexOf(rec) : 0);
   fitCoords(S.coords);
@@ -346,7 +348,7 @@ async function search() {
 const SHORT = { "ドラッグストア・薬局": "薬局", "公民館・市民センター": "公民館", "ファストフード": "ファスト<wbr>フード" };
 function tabHtml(o, i) {
   const sp = o.spot.s;
-  return `<button type="button" class="tab g-${o.group}" data-i="${i}" role="tab">${o.rec ? `<span class="rec">おすすめ</span>` : ""}<span class="ic ic-${KIND_ICON[sp.kind]}"></span><span class="t1">${SHORT[sp.label] || esc(sp.label)}</span><span class="t2">${dur(o.stay)}</span></button>`;
+  return `<button type="button" class="tab g-${o.group}" data-i="${i}" role="tab"><span class="ic ic-${KIND_ICON[sp.kind]}"></span><span class="t1">${SHORT[sp.label] || esc(sp.label)}</span><span class="t2">${dur(o.stay)}</span></button>`;
 }
 // 経路を選ぶ（地図に出す）。寄り道なし＝0 番、寄り道ありのタブ＝1 番から
 function selectBack(i) {
@@ -402,7 +404,7 @@ function panel(o) {
   switch (o.kind) {
     case "direct": {
       const g = mins(o.gap);
-      tag = `<span class="tag">すぐ帰る</span>` + risk;
+      tag = risk.trim();
       ttl = g <= 10 ? `終わってすぐ帰る` : `終わってすぐの便。乗り場で ${dur(o.gap)} 待つ`;
       if (g > 10) note = `<p class="note">${breakIn(endT(), endT() + o.gap) || "すぐあとの便は、ほかの予約で埋まっています。"}</p>`;
       break;
@@ -412,8 +414,7 @@ function panel(o) {
       ttl = `余裕をもって遅い便に乗る。病院で ${dur(o.gap)} 待つ`;
       break;
     case "spot": {
-      const gr = GROUPS[o.group];
-      tag = `<span class="tag ${o.group}"><span class="ic ic-${gr.icon}"></span>${gr.label}</span>` + risk;
+      tag = risk.trim();
       ttl = `病院のまわりの${esc(o.spot.s.label)}で ${dur(o.stay)} 過ごす`;
       break;
     }
@@ -484,7 +485,7 @@ function rtRow(x, i, items) {
   if (x.kind === "seg") {
     if (x.mode === "bus") return `<div class="rt-seg bus"><div class="rt-t"></div><div class="rt-rail"><i style="background:${x.color}"></i></div>
       <div class="rt-body"><div class="rt-mode" style="color:${x.color}"><span class="ic ic-van"></span>デマンドバス かわまる ${esc(S.data.districts[x.g].name)}</div>
-      <div class="rt-mt">${fmt(x.t0)} 発 → ${fmt(x.t1)} 着（${mins(x.t1 - x.t0)}分）</div>${x.share ? `<div class="rt-mt share"><span class="ic ic-account-group"></span>乗り合い: ほかに ${x.share.pax} 人が乗ります${x.share.stops ? `（途中で ${x.share.stops} か所のバス停に寄る）` : ""}</div>` : ""}</div></div>`;
+      <div class="rt-mt">${fmt(x.t0)} 発 → ${fmt(x.t1)} 着（${mins(x.t1 - x.t0)}分）</div>${x.share ? `<div class="rt-mt share"><span class="ic ic-account-group"></span>乗り合い: ほかに ${x.share.pax} 人が乗ります</div>` : ""}</div></div>`;
     return `<div class="rt-seg walk"><div class="rt-t"></div><div class="rt-rail"><i style="border-color:${x.color}"></i></div>
       <div class="rt-body"><div class="rt-mode walk"><span class="ic ic-walk"></span>${x.label ? esc(x.label) + " 約" : "徒歩"} ${mins(x.sec)}分</div></div></div>`;
   }
@@ -851,7 +852,7 @@ async function main() {
   map = await buildMap("map");
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(flow);   // 動きを減らす設定なら、線は止めておく
   drawTrace();
-  fitCoords(S.coords);
+  fitArea();
   window.S = S; window.map = map; window.trip = trip; window.READY = true;
 }
 main();

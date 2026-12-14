@@ -421,9 +421,5 @@ form select:invalid, form select.empty { color: #868e96; }
   .tab-body, .tab-body.sel { border-color: var(--brand); }
   .sel .map-on { display: none; }   /* スマホは「地図」ボタンで開くので、表示中の札は出さない */
 }
-/* 寄り道の 1 番のおすすめ（タブの左端） */
-.tab { position: relative; }
-.tab .rec { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); padding: 0 5px; border-radius: 99px; background: #e8590c; color: #fff; font-size: 9.5px; font-weight: 800; line-height: 14px; white-space: nowrap; box-shadow: 0 0 0 1.5px #fff; }
-.tabs { padding-top: 8px; }
 .tp-time { white-space: nowrap; font-size: 20px; }
 .tp-time .tp-dur { font-size: 13px; }
