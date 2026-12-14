@@ -9,7 +9,7 @@
   // 乗降実績 2025-08〜2026-07 の 14,938 件を、降りた乗り場の名前で分けたもの。
   // 名前に病院・クリニック・医院・診療所・〜科・歯科などを含む → 医療機関、駅 → 駅、スーパーの名前など → 買い物、
   // 郵便局・銀行・JA、公民館・市民センター・公園・学校など → 公共施設。残りは家の近くの目印など（2026-12-14 集計）
-  const DEST = { n: 14938, am: 40.4, rows: [
+  const DEST = { n: 14938, rows: [
     ["医療機関", "病院・診療所・歯科など", 32.7, true],
     ["駅", "", 21.0],
     ["公共施設・公園", "公民館・市民センターなど", 16.5],
@@ -19,7 +19,7 @@
   ] };
 
   const I = (n, cls = "") => `<span class="ic ic-${n} ${cls}"></span>`;
-  const icStyle = document.createElement("style");   // デモで使うアイコン（style.css に無いもの）
+  const icStyle = document.createElement("style");   // プレゼンテーションで使うアイコン（style.css に無いもの）
   icStyle.textContent = ["cursor-default", "file-document-outline", "check-circle", "close-circle", "help-circle-outline", "clock-alert-outline",
     "arrow-right-bold", "database-outline", "play-circle-outline", "stop-circle-outline", "calendar-check", "timer-sand", "chevron-double-right",
     "account-voice", "bus-clock", "skip-previous", "skip-next", "pause", "play", "close", "van-passenger", "bus-stop", "tree", "library",
@@ -31,7 +31,7 @@
   const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
   const block = el(`<div class="demo-block" aria-hidden="true"></div>`);
   const wrap = el(`<div class="stage-wrap" aria-live="polite"><div class="stage" id="demo-stage"></div></div>`);
-  const nar = el(`<div class="nar" role="region" aria-label="デモのナレーション">
+  const nar = el(`<div class="nar" role="region" aria-label="プレゼンテーションのナレーション">
       <div class="bar"></div>
       <div class="chap"></div>
       <div class="txt"></div>
@@ -40,7 +40,7 @@
         <button type="button" data-a="pause" title="一時停止（スペース）">${I("pause")}</button>
         <button type="button" data-a="next" title="つぎへ（→）">${I("skip-next")}</button>
         <span class="cnt"></span>
-        <button type="button" data-a="end" title="デモを終わる（Esc）">${I("close")}</button>
+        <button type="button" data-a="end" title="プレゼンテーションを終わる（Esc）">${I("close")}</button>
       </div></div>`);
   const cur = el(`<div class="demo-cur"></div>`);
   document.body.append(block, wrap, nar, cur);
@@ -49,19 +49,12 @@
 
   // ---------------------------------------------------------------- スライド
   const LOGO = `<span class="logo"><span class="van"><span class="k">デマンド交通</span><span class="m">寄り道提案ナビ</span><span class="w l"></span><span class="w r"></span></span></span>`;
-  const TAG = `診察が終わる時刻が読めなくても、<em>帰りの便は先に予約</em>。<br>空いた時間は、<em>寄り道</em>に。`;
-  function tripIll() {
-    const node = (ic, bg, lab) => `<div class="node"><span class="d-dot" style="background:${bg}">${I(ic)}</span>${lab}</div>`;
-    const walk = `<svg class="d-walk" viewBox="0 0 110 20"><line x1="14" y1="10" x2="96" y2="10"/></svg>`;
-    const bus = `<svg class="d-bus" viewBox="0 0 110 20"><line class="base" x1="14" y1="10" x2="96" y2="10"/><line class="dash" x1="14" y1="10" x2="96" y2="10"/></svg>`;
-    return `<div class="trip-ill rise" style="--d:2">${node("hospital-building", "#e03131", "病院")}${walk}${node("coffee", "var(--rest)", "寄り道")}${walk}${node("bus-stop", "#0c8599", "乗り場")}${bus}${node("home-variant", "#343a40", "家")}</div>`;
-  }
+  const TAG = `診察が終わる時刻が読めなくても<em>帰りの便は先に予約</em><br>空いた時間は<em>寄り道</em>に`;
   function slTitle() {
     return `<section class="slide title" data-id="title">
       <div class="rise" style="--d:0">${LOGO}</div>
       <div class="d-tag rise" style="--d:1">${TAG}</div>
-      ${tripIll()}
-      <div class="d-sub rise" style="--d:3">埼玉県川越市のデマンド交通「かわまる」地区2 でのシミュレーション</div></section>`;
+      <div class="d-by rise" style="--d:2"><div>公共交通オープンデータチャレンジ2026作品</div><div>coins dawn 五十嵐・中島</div></div></section>`;
   }
   function sl1() {
     const max = Math.max(...DEST.rows.map((r) => r[2]));
@@ -70,22 +63,21 @@
         <div class="tr"><span class="b" data-w="${(v / max) * 100}" title="${nm} ${v.toFixed(1)}%"></span><span class="v">${v.toFixed(1)}%</span></div></div>`).join("");
     return `<section class="slide" data-id="s1">
       <div class="kicker"><span class="d-no">1</span>背景</div>
-      <h2>かわまるで降りた場所は、<em>医療機関がいちばん多い</em></h2>
+      <h2>かわまるで降りた場所は<em>医療機関が一番多い</em></h2>
       <div class="body">
         <div class="hero rise" style="--d:0">
           <div class="d-lab">降りた場所が医療機関だった乗車</div>
           <div class="num">32.7<small>%</small></div>
           <div class="what">3 回に 1 回は通院</div>
-          <div class="am">午前（12 時まで）に限ると<br><b>${DEST.am}%</b></div>
         </div>
-        <div class="d-bars"><div class="d-ttl rise" style="--d:.5">降りた場所の内訳（${DEST.n.toLocaleString()} 件）</div>${rows}</div>
+        <div class="d-bars"><div class="d-ttl rise" style="--d:.5">降りた場所の内訳（1 年分・${DEST.n.toLocaleString()} 件）</div>${rows}</div>
       </div>
       <div class="src">データ: かわまる（埼玉県川越市、提供 順風路株式会社）の乗降実績 2025年8月〜2026年7月（公共交通オープンデータセンター、CC BY 4.0）。降りた乗り場の名前で分けて集計。</div></section>`;
   }
   function sl2() {
     return `<section class="slide" data-id="s2">
       <div class="kicker"><span class="d-no">2</span>課題</div>
-      <h2>病院からの帰りは、<em>予約が難しい</em></h2>
+      <h2>病院からの帰りは<em>予約が難しい</em></h2>
       <div class="body">
         <div class="legs">
           <div class="leg ok rise" style="--d:0"><div class="way">${I("home-variant")}${I("arrow-right-bold", "arr")}${I("hospital-building")}</div><div class="nm">行き</div>
@@ -94,13 +86,11 @@
             <div class="say">${I("help-circle-outline")}診察がいつ終わるか分からない<br>→ 帰りの便を予約しづらい</div></div>
         </div>
         <div class="recs">
+          <div class="recs-h rise" style="--d:1.6">${I("account-voice")}複数の自治体の会議の記録に同じ声</div>
           <div class="rec rise" style="--d:2"><div class="who"><b>長野県 辰野町</b><span>地域公共交通協議会 幹事会（2023年9月）</span></div>
-            <q>病院などの<mark>帰りの時間が分からない時は、帰りの予約が難しい</mark></q>
-            <div class="d-note">町がまとめた、デマンド交通の課題のひとつ</div></div>
+            <q>病院などの<mark>帰りの時間が分からない時は、帰りの予約が難しい</mark></q></div>
           <div class="rec rise" style="--d:3"><div class="who"><b>三重県 川越町</b><span>地域公共交通会議（2024年2月）・利用者アンケート</span></div>
-            <q>通院での利用が多いこともあり、<mark>帰りの時間がわからないため</mark>、前日まで予約ではなく、当日予約への要望が多い</q>
-            <span class="chip">利用の目的は <b>50.6%</b> が通院</span>
-            <div class="d-note">※ 埼玉県川越市とは別の町です</div></div>
+            <q>通院での利用が多いこともあり、<mark>帰りの時間がわからないため</mark>、前日まで予約ではなく、当日予約への要望が多い</q></div>
         </div>
       </div>
       <div class="src">出典: 辰野町「第２回 辰野町地域公共交通協議会幹事会 議事録」（2023年9月26日）／川越町（三重県）「第５回 川越町地域公共交通会議」会議録（2024年2月27日）</div></section>`;
@@ -197,7 +187,7 @@
 
   let slideOn = null;
   function fitStage() {
-    const h = window.innerHeight - nar.offsetHeight, w = window.innerWidth;
+    const h = wrap.clientHeight, w = window.innerWidth;   // 帯が隠れる段は、画面の高さいっぱい
     stage.style.transform = `translate(-50%, -50%) scale(${Math.min(w / 1280, h / 720) * 0.93})`;
   }
   function showSlide(id) {
@@ -312,16 +302,12 @@
   // ---------------------------------------------------------------- 段（ms はその段を見せる長さ）
   let EX = null;   // はじめの条件の計算結果（スライドの例に使う）
   const STEPS = [
-    { chap: "はじめに", ms: 7000, slide: "title", prep: toForm,
-      html: () => "「デマンド交通 寄り道提案ナビ」は、｜通院の帰りに、<b>デマンド交通の便を余裕をもって予約</b>し、空いた時間を<b>寄り道</b>に使う経路を提案します。" },
-    { chap: "背景", ms: 12000, slide: "s1", prep: toForm,
-      html: () => `埼玉県川越市のデマンド交通「かわまる」の乗降実績 1 年分を調べると、｜<b>降りた場所は医療機関がいちばん多く</b>、3 回に 1 回。午前に限ると 4 割にのぼります。` },
-    { chap: "課題", ms: 12000, slide: "s2", prep: toForm,
-      html: () => "ところが、病院からの帰りは予約が難しい。<b>診察がいつ終わるか分からないから</b>です。複数の自治体の会議の記録に、同じ声が残っています。" },
-    { chap: "提案", ms: 13000, slide: "s3", prep: toForm,
-      html: () => "そこで、<b>帰りの便は余裕をもって先に予約</b>し、｜診察が早く終わったら、<b>空いた時間を近くの寄り道に使う</b>ことを提案します。診察がのびても、便に間に合います。" },
-    { chap: "検証", ms: 12000, slide: "s4", prep: toForm,
-      html: () => "提案が役に立つかを確かめるため、｜<b>医療情報ネット</b>のオープンデータと、かわまるの<b>過去の予約の記録</b>で、帰りの便と寄り道をシミュレーションします。" },
+    // 表紙と 4 枚のスライドは、下の帯に文章を出さない（スライドと字幕の両方を読ませない）。帯は下に隠れる
+    { chap: "はじめに", ms: 7000, slide: "title", prep: toForm, quiet: true },
+    { chap: "背景", ms: 12000, slide: "s1", prep: toForm, quiet: true },
+    { chap: "課題", ms: 12000, slide: "s2", prep: toForm, quiet: true },
+    { chap: "提案", ms: 13000, slide: "s3", prep: toForm, quiet: true },
+    { chap: "検証", ms: 12000, slide: "s4", prep: toForm, quiet: true },
     { chap: "使い方", ms: 8000, prep: toForm, mark: () => [fld("to"), fld("from")],
       html: () => `ここからは使い方です。まず、通う<b>病院</b>と、<b>家の近くのバス停</b>を選びます。かわまるの地区2 の病院・診療所 ${S.med.list.filter((h) => h.g === G).length} か所から選べます。` },
     { chap: "使い方", ms: 9000, prep: toForm, mark: () => [document.querySelector(".maplibregl-popup-content")],
@@ -377,7 +363,7 @@
       },
       html: () => "ジャンルを<b>「座って待てる場所」</b>にすると、｜公民館や公園など、座って待てるところに絞り込めます。" },
     { chap: "おわりに", ms: 6000, slide: "end",
-      html: () => "デモはここまでです。｜病院や日付、時刻を変えて、ほかの帰り方も試してみてください。" },
+      html: () => "プレゼンテーションはここまでです。｜病院や日付、時刻を変えて、ほかの帰り方も試してみてください。" },
   ];
   const TOTAL = STEPS.reduce((a, s) => a + s.ms, 0);
 
@@ -397,13 +383,14 @@
     const st = STEPS[D.i], tok = ++D.token;
     clearTimeout(D.timer); D.paused = false; setPauseIcon();
     mark(null);
+    document.body.classList.toggle("quiet", !!st.quiet);
     if (st.slide) showSlide(st.slide); else { hideSlides(); }
     curOff();   // 押す段だけ、指を出す
     const t0 = performance.now();
     try { if (st.prep) await st.prep(); } catch (e) { console.error(e); }
     if (!D.on || tok !== D.token) return;
     const ms = Math.max(st.ms * 0.6, st.ms - (performance.now() - t0));   // 整えるのにかかった時間は差し引く
-    say(st.chap, st.html());
+    say(st.chap, st.html ? st.html() : "");
     if (st.mark) mark(st.mark);
     D.start = performance.now() - (st.ms - ms); D.left = ms; D.tick = performance.now();
     if (!D.hold) D.timer = setTimeout(() => go(D.i + 1), ms);   // hold: 撮るときに段を止めておく
@@ -453,7 +440,7 @@
   function end() {
     D.on = false; D.token++; clearTimeout(D.timer);
     mark(null); curOff(); hideSlides();
-    document.body.classList.remove("demo");
+    document.body.classList.remove("demo", "quiet");
     setTimeout(() => { for (const m of [map, map2]) if (m) m.resize(); if (S.view !== "back") fitArea(); }, 50);
   }
   window.DEMO = { start, end, go: (i) => go(i), steps: STEPS.length, total: TOTAL, state: D };
