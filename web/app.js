@@ -265,11 +265,10 @@ function setDate(i) {
 }
 function setStop(id) {
   S.stop = id;
-  syncForm(); focusSel();
+  syncForm(); drawTrace();
 }
-function setHosp(id) { S.hosp = id; syncForm(); focusSel(); }
+function setHosp(id) { S.hosp = id; syncForm(); drawTrace(); }   // ピンを選んだ場所へ動かす（地図の範囲はそのまま）
 // 検索の前は、地区の全体（区域とバス停）が収まるように引いておく。選んだ病院・バス停はピンで分かる
-function focusSel() { fitArea(); }
 function fitArea() {
   if (!shown(map)) return;
   const cs = S.data.districts[G].stops.map((s) => [S.data.stops[s].lon, S.data.stops[s].lat]);
@@ -320,7 +319,6 @@ async function search() {
   const notes = [];
   const hn = hospNote(H);
   if (hn) notes.push(`<p class="note-card bad"><span class="ic ic-information-outline"></span>${hn}</p>`);
-  else if (hospOther(H)) notes.push(`<p class="note-card warn"><span class="ic ic-information-outline"></span>${hospOther(H)}</p>`);
   if (r.none) notes.push(`<p class="note-card bad">${noneText(r, H)}</p>`);
   $("back-notes").innerHTML = notes.join("");
   if (!r.none && !r.opts.some((o) => o.kind === "spot"))
@@ -388,8 +386,6 @@ function hospNote(H, d = day()) {
   const x = hospDay(H, d);
   return x.closed ? `${esc(H.name)}は、${x.md}は休診日です（医療情報ネットより）。日付を変えてください。` : "";
 }
-// 休み以外の注意（「その他の休診日」に書かれていること）
-function hospOther(H) { return H.other ? `ほかの休み: ${esc(H.other)}（医療情報ネットより）。` : ""; }
 function hospWarn() {
   const el = $("hosp-warn");
   const H = S.hosp && medOf(S.hosp), d = S.di >= 0 ? day() : null;
