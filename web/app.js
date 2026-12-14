@@ -309,7 +309,11 @@ async function search() {
   // 出すのは、「寄り道なし」（すぐ帰る・歩く）を 1 本と、寄り道の候補（タブ）。タクシーと「病院で待って遅い便」は出さない
   r.opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
   const plain = r.opts.find((o) => o.kind !== "spot");
-  r.opts = (plain ? [plain] : []).concat(r.opts.filter((o) => o.kind === "spot"));   // 0 番が寄り道なし
+  // 寄り道の 1 番のおすすめ: 診察が 15 分以上のびても間に合うもの（なければ最初の候補）。タブの左端に置き、地図にもこれを出す
+  const spots = r.opts.filter((o) => o.kind === "spot");
+  const rec = spots.find((o) => (o.slack || 0) >= 15 * 60) || spots[0];
+  if (rec) rec.rec = true;
+  r.opts = (plain ? [plain] : []).concat(rec ? [rec] : [], spots.filter((o) => o !== rec));   // 0 番が寄り道なし、その次がおすすめ
   setView("back");
   const notes = [];
   const hn = hospNote(H);
@@ -331,11 +335,9 @@ async function search() {
   $("back-tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => selectBack(+b.dataset.i));
   S.spotI = -1;
   $("back-body").onclick = (e) => { if (S.spotI >= 0 && !e.target.closest(".map-open")) selectBack(S.spotI); };
-  // はじめに選ぶタブ: 寄り道して、診察が 15 分以上のびても間に合うもの。地図にもそれを出す
-  const safe = r.opts.findIndex((o) => o.kind === "spot" && (o.slack || 0) >= 15 * 60);
-  const first = r.opts.findIndex((o) => o.kind === "spot");
+  // はじめに選ぶのは、寄り道の 1 番のおすすめ（なければ寄り道なし）
   await splitMap(true);
-  selectBack(safe >= 0 ? safe : Math.max(0, first));
+  selectBack(rec ? r.opts.indexOf(rec) : 0);
   fitCoords(S.coords);
   $("go").classList.remove("busy");
   $("res").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -344,7 +346,7 @@ async function search() {
 const SHORT = { "ドラッグストア・薬局": "薬局", "公民館・市民センター": "公民館", "ファストフード": "ファスト<wbr>フード" };
 function tabHtml(o, i) {
   const sp = o.spot.s;
-  return `<button type="button" class="tab g-${o.group}" data-i="${i}" role="tab"><span class="ic ic-${KIND_ICON[sp.kind]}"></span><span class="t1">${SHORT[sp.label] || esc(sp.label)}</span><span class="t2">${dur(o.stay)}</span></button>`;
+  return `<button type="button" class="tab g-${o.group}" data-i="${i}" role="tab">${o.rec ? `<span class="rec">おすすめ</span>` : ""}<span class="ic ic-${KIND_ICON[sp.kind]}"></span><span class="t1">${SHORT[sp.label] || esc(sp.label)}</span><span class="t2">${dur(o.stay)}</span></button>`;
 }
 // 経路を選ぶ（地図に出す）。寄り道なし＝0 番、寄り道ありのタブ＝1 番から
 function selectBack(i) {
@@ -427,8 +429,9 @@ function panel(o) {
   }
   const items = routeItems([[o, ME]]);
   const t0 = o.steps[0].t, t1 = o.steps[o.steps.length - 1].t;
-  return `<span class="map-on"><span class="ic ic-map-search-outline"></span>地図に表示中</span><div class="tp-head">
+  return `<div class="tp-head">
       <div class="tp-row"><div class="tp-time">${fmt(t0)} <span class="ar">→</span> ${fmt(t1)} <span class="tp-dur">(${dur(t1 - t0)})</span></div>
+        <span class="map-on" title="地図に表示中"><span class="ic ic-map-search-outline"></span>表示中</span>
         <button type="button" class="map-open" aria-label="経路を地図で確認"><span class="ic ic-map-search-outline"></span>地図</button></div>
       <div class="tp-ttl">${ttl}</div>
       <div class="tp-tags">${tag}</div>
