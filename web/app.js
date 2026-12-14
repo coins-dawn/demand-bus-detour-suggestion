@@ -306,9 +306,10 @@ async function search() {
   if (key !== condKey()) { $("go").classList.remove("busy"); return; }   // 読んでいるあいだに条件が変わった
   const H = medOf(S.hosp), E = endT();
   const r = S.back = trip.back(S.hosp, S.stop, E, { buffer: true, group: S.genre || null });
-  // タブにするのは、寄り道の候補と「寄り道なし」（すぐ帰る・歩く）。タクシーと「病院で待って遅い便」は出さない
+  // 出すのは、「寄り道なし」（すぐ帰る・歩く）を 1 本と、寄り道の候補（タブ）。タクシーと「病院で待って遅い便」は出さない
   r.opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
-  r.opts = r.opts.filter((o) => o.kind === "spot").concat(r.opts.filter((o) => o.kind !== "spot"));   // 寄り道の候補を先に、「寄り道なし」は右端
+  const plain = r.opts.find((o) => o.kind !== "spot");
+  r.opts = (plain ? [plain] : []).concat(r.opts.filter((o) => o.kind === "spot"));   // 0 番が寄り道なし
   setView("back");
   const notes = [];
   const hn = hospNote(H);
@@ -319,9 +320,18 @@ async function search() {
   if (!r.none && !r.opts.some((o) => o.kind === "spot"))
     notes.push(`<p class="note-card"><span class="ic ic-information-outline"></span>${S.genre ? `${GROUPS[S.genre].label}で、` : ""}帰りの便を待つあいだに寄れる場所は見つかりませんでした。</p>`);
   $("back-notes").innerHTML = notes.join("");
-  $("back-tabs").innerHTML = r.opts.map((o, i) => tabHtml(o, i)).join("");
+  // 寄り道なし（1 本）。押すと地図にこの経路を出す
+  $("plain-sec").hidden = !plain;
+  $("plain-body").innerHTML = plain ? panel(plain) : "";
+  $("plain-body").onclick = (e) => { if (!e.target.closest(".map-open")) selectBack(0); };
+  if (plain) $("plain-body").querySelector(".map-open").onclick = () => { selectBack(0); openMapView(); };
+  // 寄り道あり（タブ）
+  $("spot-sec").hidden = !r.opts.some((o) => o.kind === "spot");
+  $("back-tabs").innerHTML = r.opts.map((o, i) => o.kind === "spot" ? tabHtml(o, i) : "").join("");
   $("back-tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => selectBack(+b.dataset.i));
-  // はじめに選ぶタブ: 寄り道して、診察が 15 分以上のびても間に合うもの
+  S.spotI = -1;
+  $("back-body").onclick = (e) => { if (S.spotI >= 0 && !e.target.closest(".map-open")) selectBack(S.spotI); };
+  // はじめに選ぶタブ: 寄り道して、診察が 15 分以上のびても間に合うもの。地図にもそれを出す
   const safe = r.opts.findIndex((o) => o.kind === "spot" && (o.slack || 0) >= 15 * 60);
   const first = r.opts.findIndex((o) => o.kind === "spot");
   await splitMap(true);
@@ -333,19 +343,23 @@ async function search() {
 // 候補をタブで切り替える（ナビタイムの検索結果のように）。タブには立ち寄る場所の種類と、そこで過ごす長さ
 const SHORT = { "ドラッグストア・薬局": "薬局", "公民館・市民センター": "公民館", "ファストフード": "ファスト<wbr>フード" };
 function tabHtml(o, i) {
-  let ic, t1, t2;
-  if (o.kind === "spot") { const sp = o.spot.s; ic = KIND_ICON[sp.kind]; t1 = SHORT[sp.label] || esc(sp.label); t2 = dur(o.stay); }
-  else if (o.kind === "direct") { ic = "home-variant"; t1 = "寄り道<wbr>なし"; t2 = "すぐ帰る"; }
-  else { ic = "walk"; t1 = "歩いて帰る"; t2 = `${mins(o.sec)}分`; }
-  return `<button type="button" class="tab ${o.kind === "spot" ? "g-" + o.group : ""}" data-i="${i}" role="tab"><span class="ic ic-${ic}"></span><span class="t1">${t1}</span><span class="t2">${t2}</span></button>`;
+  const sp = o.spot.s;
+  return `<button type="button" class="tab g-${o.group}" data-i="${i}" role="tab"><span class="ic ic-${KIND_ICON[sp.kind]}"></span><span class="t1">${SHORT[sp.label] || esc(sp.label)}</span><span class="t2">${dur(o.stay)}</span></button>`;
 }
+// 経路を選ぶ（地図に出す）。寄り道なし＝0 番、寄り道ありのタブ＝1 番から
 function selectBack(i) {
-  S.backSel = S.back.opts[i];
-  $("back-tabs").querySelectorAll(".tab").forEach((b) => { const on = +b.dataset.i === i; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-  const sel = $("back-tabs").querySelector(".tab.on");
-  if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
-  $("back-body").innerHTML = panel(S.backSel);
-  $("back-body").querySelector(".map-open").onclick = openMapView;
+  const o = S.backSel = S.back.opts[i], spot = o.kind === "spot";
+  if (spot && S.spotI !== i) {   // タブを切り替えたときだけ中身を描き直す
+    S.spotI = i;
+    $("back-tabs").querySelectorAll(".tab").forEach((b) => { const on = +b.dataset.i === i; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+    const sel = $("back-tabs").querySelector(".tab.on");
+    if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
+    $("back-body").innerHTML = panel(o);
+    $("back-body").querySelector(".map-open").onclick = (e) => { e.stopPropagation(); selectBack(S.spotI); openMapView(); };
+  }
+  // 地図に出している方に色をつける
+  $("plain-body").classList.toggle("sel", !spot);
+  $("back-body").classList.toggle("sel", spot);
   drawTrace();
   fitCoords(S.coords);
   fitNear();
@@ -413,7 +427,7 @@ function panel(o) {
   }
   const items = routeItems([[o, ME]]);
   const t0 = o.steps[0].t, t1 = o.steps[o.steps.length - 1].t;
-  return `<div class="tp-head">
+  return `<span class="map-on"><span class="ic ic-map-search-outline"></span>地図に表示中</span><div class="tp-head">
       <div class="tp-row"><div class="tp-time">${fmt(t0)} <span class="ar">→</span> ${fmt(t1)} <span class="tp-dur">(${dur(t1 - t0)})</span></div>
         <button type="button" class="map-open" aria-label="経路を地図で確認"><span class="ic ic-map-search-outline"></span>地図</button></div>
       <div class="tp-ttl">${ttl}</div>
