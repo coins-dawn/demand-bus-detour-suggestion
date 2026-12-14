@@ -372,3 +372,32 @@ form select:invalid, form select.empty { color: #868e96; }
 }
 .ic-magnify { --m: url(icons/magnify.svg); }
 .ic-magnify-plus-outline { --m: url(icons/magnify-plus-outline.svg); }
+.ic-map-search-outline { --m: url(icons/map-search-outline.svg); }
+/* 結果の時刻の右の「地図」ボタンと、全面の地図の上の帯（どちらもスマホだけ） */
+.tp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.map-open { display: none; flex: none; align-items: center; gap: 4px; padding: 6px 12px 6px 9px; border: 1.5px solid var(--brand); border-radius: 99px; background: #fff;
+  color: var(--brand-dark); font-size: 13px; font-weight: 800; cursor: pointer; }
+.map-open .ic { width: 20px; height: 20px; }
+.map-bar { display: none; }
+@media (max-width: 900px) {
+  .mapwrap { display: none; }
+  .map-open { display: inline-flex; }
+  .mapwrap.open { display: block; position: fixed; inset: 0; z-index: 40; height: auto; background: #fff; }
+  .mapwrap.open .map-bar { display: flex; align-items: center; justify-content: space-between; position: absolute; top: 0; left: 0; right: 0; height: 48px; padding: 0 8px 0 14px;
+    background: #fff1e0; border-bottom: 1px solid #f0dfcc; z-index: 3; }
+  .map-bar b { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--brand-dark); }
+  .map-bar b .ic { width: 20px; height: 20px; }
+  .map-bar button { display: inline-flex; align-items: center; gap: 2px; padding: 6px 12px 6px 8px; border: 0; border-radius: 99px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 800; }
+  .map-bar button .ic { width: 18px; height: 18px; }
+  .mapwrap.open #map { top: 48px; bottom: 50%; right: 0; }
+  .mapwrap.open #map2 { display: block; top: 50%; bottom: 0; left: 0; }
+  .mapwrap.open .map-cap { display: inline-flex; }
+  .mapwrap.open .map-cap.c1 { left: 50%; top: 58px; bottom: auto; }
+  .mapwrap.open .map-cap.c2 { left: 50%; top: calc(50% + 10px); }
+  .mapwrap.open .layers { display: none; }
+  .mapwrap.open .legend { top: auto; bottom: calc(50% + 8px); left: 8px; padding: 4px 10px; font-size: 11px; line-height: 1.6; }
+  body.map-open-body { overflow: hidden; }
+  .tp-time { font-size: 20px; white-space: nowrap; }
+  .tp-time .tp-dur { font-size: 12px; }
+  .mapwrap.open .maplibregl-ctrl-attrib { font-size: 10px; line-height: 1.4; }
+}

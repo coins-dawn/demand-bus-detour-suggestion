@@ -277,6 +277,7 @@ function focusSel() {
 
 // ------------------------------------------------------------------ 帰りの経路の候補（左のペインの下）
 function clearResults() {
+  if ($("mapwrap").classList.contains("open")) closeMapView();
   S.back = S.backSel = null; S.key = "";
   setView("form");
   drawTrace();
@@ -344,6 +345,7 @@ function selectBack(i) {
   const sel = $("back-tabs").querySelector(".tab.on");
   if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
   $("back-body").innerHTML = panel(S.backSel);
+  $("back-body").querySelector(".map-open").onclick = openMapView;
   drawTrace();
   fitCoords(S.coords);
   fitNear();
@@ -412,7 +414,8 @@ function panel(o) {
   const items = routeItems([[o, ME]]);
   const t0 = o.steps[0].t, t1 = o.steps[o.steps.length - 1].t;
   return `<div class="tp-head">
-      <div class="tp-time">${fmt(t0)} <span class="ar">→</span> ${fmt(t1)} <span class="tp-dur">(${dur(t1 - t0)})</span></div>
+      <div class="tp-row"><div class="tp-time">${fmt(t0)} <span class="ar">→</span> ${fmt(t1)} <span class="tp-dur">(${dur(t1 - t0)})</span></div>
+        <button type="button" class="map-open" aria-label="経路を地図で確認"><span class="ic ic-map-search-outline"></span>地図</button></div>
       <div class="tp-ttl">${ttl}</div>
       <div class="tp-tags">${tag}</div>
       ${note}</div>
@@ -577,16 +580,33 @@ function mapPad(p) {
   return { top, bottom, left: p, right: p + 50 };
 }
 const bbox = (cs) => { const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]); return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]; };
+const shown = (m) => m && m.getContainer().offsetWidth > 0;   // スマホでは、地図を開くまで隠れている
 function fitCoords(cs, maxZoom = 15.5) {
-  if (!map || !cs || !cs.length) return;
+  if (!shown(map) || !cs || !cs.length) return;
   map.fitBounds(bbox(cs), { padding: mapPad(60), maxZoom, duration: 700 });
 }
 // 右の地図: 寄り道の場所と、病院・乗り場までの歩く道が大きく見えるように
 function fitNear() {
-  if (!map2 || !S.near || !S.near.length) return;
+  if (!shown(map2) || !S.near || !S.near.length) return;
   const small = window.innerWidth <= 900;
-  map2.fitBounds(bbox(S.near), { padding: small ? 40 : { top: 70, bottom: 100, left: 60, right: 70 }, maxZoom: 17.5, duration: 700 });
+  map2.fitBounds(bbox(S.near), { padding: small ? { top: 56, bottom: 96, left: 30, right: 60 } : { top: 70, bottom: 100, left: 60, right: 70 }, maxZoom: 17.5, duration: 700 });
 }
+// スマホ: 地図は最初は出さない。結果の「地図」ボタンで、画面の手前に全面で開く（上＝経路の全体、下＝寄り道のまわり）
+const small = () => matchMedia("(max-width: 900px)").matches;
+function openMapView() {
+  if ($("mapwrap").classList.contains("open")) return;
+  $("mapwrap").classList.add("open");
+  document.body.classList.add("map-open-body");
+  history.pushState({ mapView: 1 }, "");   // 戻るボタンで閉じられるように
+  for (const m of [map, map2]) if (m) m.resize();
+  fitCoords(S.coords); fitNear();
+}
+function hideMapView() {
+  $("mapwrap").classList.remove("open");
+  document.body.classList.remove("map-open-body");
+  if (popup) popup.remove();
+}
+function closeMapView() { if (history.state && history.state.mapView) history.back(); else hideMapView(); }
 // 地図を左右に分ける（検索したとき）／1 枚にもどす（条件を変えたとき）
 async function splitMap(on) {
   $("mapwrap").classList.toggle("split", on);
@@ -800,6 +820,10 @@ async function main() {
   $("pop-close").onclick = closePop;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
   $("form").onsubmit = (e) => { e.preventDefault(); search(); };
+  $("map-close").onclick = closeMapView;
+  addEventListener("popstate", () => { if ($("mapwrap").classList.contains("open")) hideMapView(); });
+  // PC の幅にもどしたら、開いていた全面の地図は閉じる
+  matchMedia("(max-width: 900px)").addEventListener("change", (e) => { if (!e.matches && $("mapwrap").classList.contains("open")) closeMapView(); for (const m of [map, map2]) if (m) m.resize(); });
   // 表示の切り替えは、左右の地図の両方に
   for (const id of ["stops", "hosps", "spots"]) $("ly-" + id).onchange = (e) => {
     for (const m of [map, map2]) if (m) m.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
