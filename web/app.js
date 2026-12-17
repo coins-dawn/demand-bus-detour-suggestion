@@ -260,11 +260,7 @@ async function search() {
   const r = S.back = trip.back(S.hosp, S.stop, E, { buffer: true, group: S.genre || null });
   // 出すのは、「寄り道なし」（すぐ帰る・歩く）を 1 本と、寄り道の候補（タブ）。タクシーと「病院で待って遅い便」は出さない
   r.opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
-  const plain = r.opts.find((o) => o.kind !== "spot");
-  // 寄り道の 1 番手: 診察が 15 分以上のびても間に合うもの（なければ最初の候補）。タブの左端に置き、地図にもこれを出す（札はつけない）
-  const spots = r.opts.filter((o) => o.kind === "spot");
-  const rec = spots.find((o) => (o.slack || 0) >= 15 * 60) || spots[0];
-  r.opts = (plain ? [plain] : []).concat(rec ? [rec] : [], spots.filter((o) => o !== rec));   // 0 番が寄り道なし、その次がおすすめ
+  const plain = r.plain = r.opts.find((o) => o.kind !== "spot");
   setView("back");
   const notes = [];
   const hn = hospNote(H);
@@ -279,18 +275,52 @@ async function search() {
   $("plain-body").innerHTML = plain ? panel(plain) : "";
   $("plain-body").onclick = (e) => { if (!e.target.closest(".map-open")) selectBack(0); };
   if (plain) $("plain-body").querySelector(".map-open").onclick = () => { selectBack(0); openMapView(); };
-  // 寄り道あり（タブ）
+  // 寄り道あり（タブ）。スライダー（診察がのびても間に合う長さ）で、出す寄り道を選び直す
   $("spot-sec").hidden = !r.opts.some((o) => o.kind === "spot");
-  $("back-tabs").innerHTML = r.opts.map((o, i) => o.kind === "spot" ? tabHtml(o, i) : "").join("");
-  $("back-tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => selectBack(+b.dataset.i));
-  S.spotI = -1;
   $("back-body").onclick = (e) => { if (S.spotI >= 0 && !e.target.closest(".map-open")) selectBack(S.spotI); };
+  slackBar(r);
+  setSpots(r.pickAt ? r.X0 : null);
   // はじめに選ぶのは、寄り道の 1 番手（なければ寄り道なし）
   await splitMap(true);
-  selectBack(rec ? r.opts.indexOf(rec) : 0);
+  selectBack(r.opts.length > 1 ? 1 : 0);
   fitCoords(S.coords);
   $("go").classList.remove("busy");
   $("res").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+// 寄り道の候補を「診察が X 秒のびても間に合う」便で選び直し、タブを描き直す。X が null ならエンジンの出したまま
+function setSpots(X) {
+  const r = S.back;
+  const spots = X == null ? r.opts.filter((o) => o.kind === "spot") : r.pickAt(X);
+  r.X = X;
+  r.opts = (r.plain ? [r.plain] : []).concat(spots);   // 0 番が寄り道なし、その次が寄り道の 1 番手
+  $("back-tabs").innerHTML = r.opts.map((o, i) => o.kind === "spot" ? tabHtml(o, i) : "").join("");
+  $("back-tabs").querySelectorAll(".tab").forEach((b) => b.onclick = () => selectBack(+b.dataset.i));
+  S.spotI = -1;
+  if (X != null) $("slk-v").textContent = dur(X);
+}
+// スライダー: 0〜60 分。取れる便の位置にだけ目盛りがあり、動かすとそこへ吸い付く
+function slackBar(r) {
+  const box = $("slk"), inp = $("slk-in"), T = r.ticks || [];
+  box.hidden = T.length < 2;
+  if (box.hidden) return;
+  const max = 60, pos = (v) => (v / 60 / max) * 100;
+  inp.min = 0; inp.max = max; inp.step = "any"; inp.value = r.X0 / 60;
+  let last = -1;
+  $("slk-tk").innerHTML = T.map((v) => {
+    const lab = pos(v) - last >= 9 ? (last = pos(v), `<span class="l">${Math.round(v / 60)}分</span>`) : "";
+    return `<i style="left:${pos(v)}%">${lab}</i>`;
+  }).join("");
+  const near = (m) => T.reduce((a, v) => Math.abs(v / 60 - m) < Math.abs(a / 60 - m) ? v : a, T[0]);
+  inp.oninput = () => {
+    const X = near(+inp.value);
+    inp.value = X / 60;
+    if (X === r.X) return;
+    // 同じ種類の寄り道があれば、それを選んだままにする
+    const kind = S.backSel && S.backSel.kind === "spot" ? S.backSel.spot.s.kind : null;
+    setSpots(X);
+    const k = kind ? r.opts.findIndex((o) => o.kind === "spot" && o.spot.s.kind === kind) : -1;
+    selectBack(k >= 0 ? k : r.opts.length > 1 ? 1 : 0);
+  };
 }
 // 候補をタブで切り替える（ナビタイムの検索結果のように）。タブには立ち寄る場所の種類と、そこで過ごす長さ
 const SHORT = { "ドラッグストア・薬局": "薬局", "公民館・市民センター": "公民館", "ファストフード": "ファスト<wbr>フード" };

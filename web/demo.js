@@ -355,6 +355,9 @@
     if (!keepMap) await closeMap();
     setDefault(); S.genre = genre; syncForm();
     if (S.view !== "back" || S.key !== condKey()) await doSearch();
+    // スライダーを動かした段から戻ってきたら、はじめの位置に戻す
+    const r = S.back;
+    if (r && r.pickAt && r.X !== r.X0) { setSpots(r.X0); $("slk-in").value = r.X0 / 60; selectBack(r.opts.length > 1 ? 1 : 0); }
   }
   const spotIdx = (kind) => {
     const o = S.back ? S.back.opts : [];
@@ -434,6 +437,24 @@
       tip: { at: () => $("back-tabs") },
       act: () => pickTab(spotIdx("supermarket")),
       html: () => (PHONE ? "タブを切り替えると、ほかの寄り道の経路に変わります。「地図」を押すと、その経路の地図が開きます。" : "タブを切り替えると、地図もその経路に変わります。") },
+    // スライダー: いちばん左の目盛り（早い便）へ動かす。寄り道は、短く寄れる種類に入れ替わる
+    { chap: "使い方", ms: 9000, prep: async () => { await toResults(); await scrollPane($("spot-sec")); }, mark: () => [$("slk")],
+      act: async () => {
+        const r = S.back, tok = D.token;
+        if (!r || !r.ticks || r.ticks.length < 2) return;
+        const inp = $("slk-in"), b = inp.getBoundingClientRect(), y = b.top + b.height / 2;
+        const px = (X) => b.left + 8 + (X / 3600) * (b.width - 16);
+        await wait(1200);
+        await tap([px(r.X), y]);
+        await curTo(px(r.ticks[0]), y);
+        if (!D.on || tok !== D.token) return;
+        inp.value = r.ticks[0] / 60; inp.dispatchEvent(new Event("input"));
+      },
+      html: () => {
+        const r = S.back, a = r && r.ticks && r.ticks.length > 1 ? r.pickAt(r.ticks[0]) : [];
+        const names = [...new Set(a.map((o) => (SHORT[o.spot.s.label] || o.spot.s.label).replace("<wbr>", "")))].slice(0, 2).join("・");
+        return `スライダーで、<b>診察がのびても間に合う長さ</b>を選べます。｜短くすると早い便になり、寄り道は${names ? `<b>${names}</b>など、` : ""}短く寄れる場所に変わります。`;
+      } },
     { chap: "使い方", ms: 9000, prep: () => toResults(), mark: () => [fld("genre")],
       act: async () => {
         await scrollPane($("pane").firstElementChild);

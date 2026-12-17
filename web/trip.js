@@ -22,25 +22,27 @@
 
   const hav = Pl.hav;
 
-  // 寄り道の場所の種類ごとに、ふつう開いている時間（OSM に営業時間があればそちら）と、ふつう過ごせる長さの上限
+  // 寄り道の場所の種類ごとに、ふつう開いている時間（OSM に営業時間があればそちら）と、そこで過ごして自然な長さ（min〜max 分）
+  //   カフェに 5 分、コンビニに 50 分は不自然。便までの時間がこの幅に収まらない種類は、デマンドバスの帰りでは出さない
   //   meal: 飲食店は食事どき（昼 11:00〜14:00 に入る、夜は 17:00 から）だけ
   //   wk:   平日だけ開いている（郵便局・銀行）
   const H_ = (h) => h * 3600;
+  const M_ = (a, b) => ({ min: a * 60, max: b * 60 });
   const STAY = {
-    cafe: { open: [H_(8), H_(20)], max: 60 * 60 },
-    fast_food: { open: [H_(7), H_(22)], max: 30 * 60 },
-    restaurant: { open: [H_(11), H_(21)], max: 50 * 60, meal: true },
-    supermarket: { open: [H_(9), H_(21)], max: 40 * 60 },
-    books: { open: [H_(10), H_(21)], max: 40 * 60 },
-    drug: { open: [H_(9), H_(21)], max: 20 * 60 },
-    post: { open: [H_(9), H_(17)], max: 15 * 60, wk: true },
-    bank: { open: [H_(9), H_(15)], max: 20 * 60, wk: true },
-    bakery: { open: [H_(8), H_(19)], max: 15 * 60 },
-    convenience: { open: [0, H_(24)], max: 10 * 60 },
-    library: { open: [H_(9), H_(19)], max: 90 * 60 },
-    community: { open: [H_(9), H_(21)], max: 60 * 60 },
-    park: { open: [H_(6), H_(18)], max: 30 * 60 },
-    bench: { open: [H_(6), H_(18)], max: 20 * 60 },
+    cafe: { open: [H_(8), H_(20)], ...M_(30, 70) },
+    fast_food: { open: [H_(7), H_(22)], ...M_(20, 55) },
+    restaurant: { open: [H_(11), H_(21)], ...M_(30, 70), meal: true },
+    supermarket: { open: [H_(9), H_(21)], ...M_(20, 55) },
+    books: { open: [H_(10), H_(21)], ...M_(30, 70) },
+    drug: { open: [H_(9), H_(21)], ...M_(10, 25) },
+    post: { open: [H_(9), H_(17)], ...M_(5, 15), wk: true },
+    bank: { open: [H_(9), H_(15)], ...M_(5, 20), wk: true },
+    bakery: { open: [H_(8), H_(19)], ...M_(5, 15) },
+    convenience: { open: [0, H_(24)], ...M_(5, 15) },
+    library: { open: [H_(9), H_(19)], ...M_(30, 90) },
+    community: { open: [H_(9), H_(21)], ...M_(30, 90) },
+    park: { open: [H_(6), H_(18)], ...M_(20, 55) },
+    bench: { open: [H_(6), H_(18)], ...M_(10, 25) },
   };
   // 通院の前後に寄る場所としてありえないもの: お酒の店・焼肉、持ち帰りだけの店
   const NO_SPOT = /居酒屋|酒場|酒蔵|串|焼鳥|やきとり|鳥良|鳥八|鳥貴族|バル|Bar|BAR|Pub|パブ|スナック|ワイン|Wine|三昧|和民|笑笑|白木屋|魚民|庄や|はなの舞|焼肉|ホルモン|牛角|安楽亭|パパん家|ほっともっと|オリジン|小僧寿し|からあげ|唐揚|銀だこ|京たこ|クレープ|サーティーワン/;
@@ -473,7 +475,11 @@
         const res = { dir: "back", O, hid, T, g, gh, opts: [] };
         const dOH = this.walkM(O, hk);
         if (dOH <= WALK_ONLY_M) res.opts.push(this.walkOnly(hk, O, T, "back"));
-        if (g === gh) res.opts.push(...this.backDemand(H, O, T, !!opt.buffer, opt.group));
+        if (g === gh) {
+          const o = this.backDemand(H, O, T, !!opt.buffer, opt.group);
+          res.opts.push(...o);
+          if (o.pickAt) Object.assign(res, { pickAt: o.pickAt, ticks: o.ticks, X0: o.X0 });
+        }
         else res.opts.push(...this.backRail(H, O, T), ...this.backBorder(H, O, T));
         res.mode = g === gh ? "demand" : "rail";
         if (!res.opts.some((o) => o.kind !== "walkonly")) {
@@ -487,12 +493,14 @@
     }
     backDemand(H, O, T, buffer, group) {
       const g = H.g, P = this.P[g], plan = this.plans[g], hk = "h" + H.id;
-      const res = [], late = [];
+      const res = [], late = [], all = [];
       for (const x of this.accOf(H)) {
         if (x === O) continue;
         const wx = this.walkS(hk, x);
-        const d = P.departures(plan, x, O, T + wx, T + W)[0];
-        if (d) res.push(Object.assign(d, { x, wx, g }));
+        const ds = P.departures(plan, x, O, T + wx, T + W), seen = new Set();
+        for (const d of ds) if (!seen.has(d.tp)) { seen.add(d.tp); all.push(Object.assign(d, { x, wx, g })); }
+        const d = ds[0];
+        if (d) res.push(d);
         if (buffer) {
           const l = P.departures(plan, x, O, T + W - 30 * 60, T + W).pop();
           if (l) late.push(Object.assign(l, { x, wx, g }));
@@ -513,24 +521,41 @@
         opts.push({ kind: "wait", gap: wh, slack: slack(L), start: T, end: L.td, legs: [L],
           steps: [this.sHospOut(H, T), { type: "waithosp", t: T, sec: wh, h: H.id }, this.sWalk(hk, L.x, L.tp - L.wx), this.sBoard(L, L.y), this.sAlight(L, true)] });
       }
-      if (wait <= ON_TIME && !L) return opts;
-      const buses = (wait > ON_TIME ? res : []).concat(L ? late : []);
+      // 寄り道: 取れる便すべて × 歩いて行ける場所。どこまで遅い便にするか（診察がのびても間に合う長さ）は、
+      //   画面のスライダーで選ぶ。opts.pickAt(X) が「X 秒のびても間に合う」寄り道の候補を返す。opts.ticks がスライダーの目盛り
       const cands = [];
-      for (const d of buses) {
+      for (const d of all) {
+        if (d.tp - (T + d.wx) <= ON_TIME) continue;   // 乗り場で待つのが短い便は、寄り道しない
         for (const sp of this.spotsAt(hk)) {
+          if (group && sp.s.group !== group) continue;
           const w1 = this.walkS(hk, sp.key), w2 = this.walkS(sp.key, d.x);
           if (w2 > 12 * 60) continue;
-          const f = this.stayFit(sp, T + w1, d.tp - T - w1 - w2);
+          const f = this.stayFit(sp, T + w1, d.tp - T - w1 - w2, true);
           if (!f) continue;
-          // 遅い便に乗るほうを先に（診察がのびても間に合う）
-          cands.push({ d, sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 0.5 * f.cost - (buffer ? 0.3 * (d.tp - now.tp) : -0.2 * (d.tp - now.tp)) });
+          cands.push({ d, sp, w1, w2, stay: f.stay, rest: f.rest, slack: slack(d) });
         }
       }
-      for (const c of pick(group ? cands.filter((c) => c.sp.s.group === group) : cands, group ? 4 : 2)) {
-        opts.push({ kind: "spot", group: c.sp.s.group, spot: c.sp, stay: c.stay, gap: c.d.tp - T, slack: slack(c.d), start: T, end: c.d.td, legs: [c.d],
-          steps: [this.sHospOut(H, T), this.sWalk(hk, c.sp.key, T), this.sStay(c.sp, T + c.w1, c.stay), this.sWalk(c.sp.key, c.d.x, c.d.tp - c.w2 - c.rest),
-            this.sWaitStop(c.d.x, c.d.tp - c.rest, c.d.tp), this.sBoard(c.d, c.d.y), this.sAlight(c.d, true)] });
+      const mk = (c) => ({ kind: "spot", group: c.sp.s.group, spot: c.sp, stay: c.stay, gap: c.d.tp - T, slack: c.slack, start: T, end: c.d.td, legs: [c.d],
+        steps: [this.sHospOut(H, T), this.sWalk(hk, c.sp.key, T), this.sStay(c.sp, T + c.w1, c.stay), this.sWalk(c.sp.key, c.d.x, c.d.tp - c.w2 - c.rest),
+          this.sWaitStop(c.d.x, c.d.tp - c.rest, c.d.tp), this.sBoard(c.d, c.d.y), this.sAlight(c.d, true)] });
+      // 目盛り: 寄り道できる便の「のびても間に合う長さ」。5 分以内に並ぶものは、いちばん短いものにまとめる
+      const ticks = [];
+      for (const v of [...new Set(cands.map((c) => c.slack))].sort((p, q) => p - q)) {
+        if (!ticks.length || v - ticks[ticks.length - 1] >= 5 * 60) ticks.push(v);
       }
+      // 目盛り X の便（X から次の目盛りの手前まで）で寄り道する候補。早く帰れる便を先に。乗り場で待つ時間（店が閉まって余るぶん）は少ないほどよい
+      //   遅い便まで広げないので、目盛りを動かすと、過ごす長さに合う種類（短ければコンビニ・薬局、長ければカフェ・公民館）に入れ替わる
+      const pickAt = (X) => {
+        const hi = ticks.find((v) => v > X) || Infinity;
+        const ok = cands.filter((c) => c.slack >= X && c.slack < hi);
+        if (!ok.length) return [];
+        const t0 = Math.min(...ok.map((c) => c.d.tp));
+        const sc = ok.map((c) => Object.assign({}, c, { score: c.w1 + c.w2 + 0.5 * c.rest + 0.5 * (c.d.tp - t0) }));
+        return pick(sc, group ? 4 : 2).map(mk);
+      };
+      const X0 = ticks.length ? ticks[ticks.length - 1] : 0;   // はじめは、いちばんのびても間に合うところ
+      opts.push(...pickAt(X0));
+      opts.pickAt = pickAt; opts.ticks = ticks; opts.X0 = X0;
       return opts;
     }
     backRail(H, O, T) {
@@ -661,21 +686,23 @@
     // 寄り道の場所 sp に tA に着き、長くて win 秒いられるとき: 開いていて、ふつう過ごせる長さに収まる分を返す（無理なら null）
     //   {stay: 過ごす秒, rest: 残り（次の場所で待つ）, cost: 並べる順の重み}
     //   便までの時間は、閉まるまでなら寄り道の場所でまるごと過ごす（乗り場で待たせない）。
-    //   ふつう過ごせる長さ（max）を超えるぶんは、並べる順で少し後ろにするだけ
-    stayFit(sp, tA, win) {
+    //   strict: 時間が自然な長さ（max）を超える種類は出さない（デマンドバスの帰り）。
+    //           strict でなければ max だけ過ごし、残りは次の場所で待つ（電車の乗り継ぎなど）
+    stayFit(sp, tA, win, strict) {
       const s = sp.s, R = STAY[s.kind];
-      if (!R || win < MIN_STAY) return null;
+      if (!R || win < R.min) return null;
       if (NO_SPOT.test(s.name || "") || NO_CUISINE.test(s.cuisine || "")) return null;
       const d = this.day || {};
       if (R.wk && (this.cal === "H")) return null;
       const spans = openSpans(s.hours, WD_OSM[d.wd] || "Mo", HOLIDAYS.has(d.date)) || [R.open];
-      const sp0 = spans.find(([a, b]) => tA >= a && tA + MIN_STAY <= b);
+      const sp0 = spans.find(([a, b]) => tA >= a && tA + R.min <= b);
       if (!sp0) return null;
       if (R.meal && !((tA >= H_(11) && tA <= H_(13.5)) || tA >= H_(17))) return null;
       const stay = Math.min(win, sp0[1] - tA);
-      if (stay < MIN_STAY) return null;
-      const rest = win - stay;
-      return { stay, rest, cost: rest + 0.5 * Math.max(0, stay - R.max) };
+      if (stay < R.min) return null;
+      if (stay <= R.max) return { stay, rest: win - stay, cost: win - stay };
+      if (strict) return null;
+      return { stay: R.max, rest: win - R.max, cost: win - R.max };
     }
     sStay(sp, t, sec) { return { type: "stay", t, sec, spot: sp.s, key: sp.key }; }
     sHosp(H, t, until) { return { type: "hospital", t, h: H.id, until }; }
