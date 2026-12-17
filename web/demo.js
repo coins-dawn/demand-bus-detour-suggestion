@@ -3,8 +3,12 @@
 // ・スライドはアプリの前面に浮かび上がる。1280×720 で作り、画面の大きさに合わせて拡大縮小する
 // ・注目させるところは青い枠で囲んで点滅させる。枠は毎フレーム測り直す（ペインが動いても追いかける）
 // ・各段は自分で画面を整える（前後どちらに飛んでも、説明と画面が食い違わないように）
+// ・スマホ（幅 900px 以下）は、縦長のスライド（幅 520 で組む）と、スマホの画面に合わせた段で進める。
+//   スマホでは地図は結果の「地図」ボタンで全面に開くので、地図で病院を押す段・左右の地図の段は飛ばし、地図を開く段を足す
 // app.js の関数（search, selectBack, setDefault, syncForm, openPop, openPopup, hospPopup …）をそのまま使う
 (() => {
+  let PHONE = false;   // 始めたときの画面の幅で決める
+  const phoneNow = () => matchMedia("(max-width: 900px)").matches;
   // ---------------------------------------------------------------- かわまるの降りた場所（集計済みの数字）
   // 乗降実績 2025-08〜2026-07 の 14,938 件を、降りた乗り場の名前で分けたもの。
   // 名前に病院・クリニック・医院・診療所・〜科・歯科などを含む → 医療機関、駅 → 駅、スーパーの名前など → 買い物、
@@ -49,7 +53,7 @@
 
   // ---------------------------------------------------------------- スライド
   const LOGO = `<span class="logo"><span class="van"><span class="k">デマンド交通</span><span class="m">寄り道提案ナビ</span><span class="w l"></span><span class="w r"></span></span></span>`;
-  const TAG = `診察が終わる時刻が読めなくても<em>帰りの便は先に予約</em><br>空いた時間は<em>寄り道</em>に`;
+  const TAG = `診察が終わる時刻が読めなくても<i class="pt-br"></i><em>帰りの便は先に予約</em><br>空いた時間は<em>寄り道</em>に`;
   function slTitle() {
     return `<section class="slide title" data-id="title">
       <div class="rise" style="--d:0">${LOGO}</div>
@@ -63,7 +67,7 @@
         <div class="tr"><span class="b" data-w="${(v / max) * 100}" title="${nm} ${v.toFixed(1)}%"></span><span class="v">${v.toFixed(1)}%</span></div></div>`).join("");
     return `<section class="slide" data-id="s1">
       <div class="kicker"><span class="d-no">1</span>背景</div>
-      <h2>かわまるで降りた場所は<em>医療機関が一番多い</em></h2>
+      <h2>かわまるで降りた場所は<i class="pt-br"></i><em>医療機関が一番多い</em></h2>
       <div class="body">
         <div class="hero rise" style="--d:0">
           <div class="d-lab">降りた場所が医療機関だった乗車</div>
@@ -119,9 +123,9 @@
       const pc = (t) => ((t - A) / (B - A)) * 100;
       const bar = (s) => {
         const w = pc(s.b) - pc(s.a);
-        const lab = s.k === "wait" ? `${I("timer-sand")}${w > 9 ? `乗り場で ${dur(s.b - s.a)} 待つ` : ""}`
+        const lab = s.k === "wait" ? `${I("timer-sand")}${w > 9 ? (PHONE ? dur(s.b - s.a) : `乗り場で ${dur(s.b - s.a)} 待つ`) : ""}`
           : s.k === "stay" ? `${I("coffee")}${s.name}で ${dur(s.b - s.a)}`
-          : s.k === "bus" ? `${I("van-passenger")}${w > 9 ? "かわまる" : ""}` : "";
+          : s.k === "bus" ? `${I("van-passenger")}${w > (PHONE ? 24 : 9) ? "かわまる" : ""}` : "";
         return `<div class="seg k-${s.k}" style="left:${pc(s.a)}%;width:${w}%">${lab}</div>`;
       };
       const row = (who, o, extra = "") => `<div class="rowt"><div class="who">${who}</div><div class="track">
@@ -137,7 +141,7 @@
     html += `</div>`;
     return `<section class="slide" data-id="s3">
       <div class="kicker"><span class="d-no">3</span>提案</div>
-      <h2>帰りの便は<em>余裕をもって先に予約</em>し、空いた時間は<em>寄り道</em>に</h2>
+      <h2>帰りの便は<em>余裕をもって先に予約</em>し、<i class="pt-br"></i>空いた時間は<em>寄り道</em>に</h2>
       <div class="body"><div class="prop">
         <div class="steps3">
           <div class="st rise" style="--d:0"><div class="hd"><span class="n">1</span>帰りの便を先に予約</div><p>診察が終わる見込みより<b>遅めの便</b>を、行きと一緒に押さえておく</p><div class="ics">${I("calendar-check")}</div></div>
@@ -154,7 +158,7 @@
     const show = ex.rec;
     return `<section class="slide" data-id="s4">
       <div class="kicker"><span class="d-no">4</span>検証</div>
-      <h2>オープンデータで、<em>提案が役に立つか</em>をシミュレーション</h2>
+      <h2>オープンデータで、<i class="pt-br"></i><em>提案が役に立つか</em>をシミュレーション</h2>
       <div class="body"><div class="flow4">
         <div class="col">
           <div class="dsrc main rise" style="--d:0"><span class="d-dot" style="background:#e03131">${I("hospital-building")}</span><b>医療情報ネット（厚生労働省）</b><span class="desc">病院・診療所の場所、外来受付の時間、休診日（地区2 の ${n} か所）</span></div>
@@ -178,7 +182,7 @@
     return `<section class="slide title closing" data-id="end">
       <div class="rise" style="--d:0">${LOGO}</div>
       <div class="d-tag rise" style="--d:1">${TAG}</div>
-      <div class="d-try rise" style="--d:1.6">病院や日付、時刻を変えて、ほかの帰り方も試してみてください<span>https://coins-dawn.github.io/demand-bus-detour-suggestion/</span></div>
+      <div class="d-try rise" style="--d:1.6">病院や日付、時刻を変えて、<i class="pt-br"></i>ほかの帰り方も試してみてください<span>https://coins-dawn.github.io/demand-bus-detour-suggestion/</span></div>
       <div class="credit rise" style="--d:2">
         <div><b>デマンド交通</b>かわまる 運行情報・乗降実績（埼玉県川越市、提供 順風路株式会社）公共交通オープンデータセンター、CC BY 4.0</div>
         <div><b>病院・診療所</b>医療情報ネット（厚生労働省）公共データ利用規約 第1.0版</div>
@@ -189,7 +193,13 @@
   let slideOn = null;
   function fitStage() {
     const h = wrap.clientHeight, w = window.innerWidth;   // 帯が隠れる段は、画面の高さいっぱい
-    stage.style.transform = `translate(-50%, -50%) scale(${Math.min(w / 1280, h / 720) * 0.93})`;
+    if (PHONE) {   // 縦長: 幅 520 で組み、高さは画面の縦横の比に合わせる
+      const W = 520; stage.style.width = W + "px"; stage.style.height = Math.round(W * h / w) + "px";
+      stage.style.transform = `translate(-50%, -50%) scale(${(w / W) * 0.94})`;
+    } else {
+      stage.style.width = stage.style.height = "";
+      stage.style.transform = `translate(-50%, -50%) scale(${Math.min(w / 1280, h / 720) * 0.93})`;
+    }
   }
   function showSlide(id) {
     wrap.classList.add("on");
@@ -234,7 +244,7 @@
     cur.classList.add("on");
     if (!curXY) { cur.style.transition = "none"; cur.style.transform = `translate(${window.innerWidth * 0.62}px, ${window.innerHeight * 0.55}px)`; void cur.offsetWidth; cur.style.transition = ""; }
     curXY = [x, y];
-    cur.style.transform = `translate(${x - 7}px, ${y - 3}px)`;
+    cur.style.transform = PHONE ? `translate(${x - 18}px, ${y - 18}px)` : `translate(${x - 7}px, ${y - 3}px)`;
     return wait(850);
   }
   const center = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -293,7 +303,8 @@
       inside: () => [x0, cyx(r.top + 64, m, lim - bh - m)],
     };
     let side = "inside", pos = null;
-    for (const s of [tipSide, "right", "left", "bottom", "top", "inside"]) { if (s && (pos = at[s]())) { side = s; break; } }
+    const want = typeof tipSide === "function" ? tipSide() : tipSide;
+    for (const s of [want, "right", "left", "bottom", "top", "inside"]) { if (s && (pos = at[s]())) { side = s; break; } }
     if (tipFresh) tip.style.transition = "none";   // 出たばかりのときは、前の場所から滑らせない
     tip.dataset.side = side;
     tip.style.left = Math.round(pos[0]) + "px"; tip.style.top = Math.round(pos[1]) + "px";
@@ -310,15 +321,26 @@
   // 検索は時間がかかることがある（右の地図をはじめて作るとき）。終わる前に次の段が画面を変えないように待つ
   const doSearch = () => (D.searching = search().finally(() => { D.searching = null; }));
   async function settle() { if (D.searching) await D.searching.catch(() => {}); }
-  // ペインを動かし、止まるまで待つ（止まる前に指の行き先を測ると、ずれる）
+  // ペインを動かし、止まるまで待つ（止まる前に指の行き先を測ると、ずれる）。スマホはページ全体が動く
   async function scrollPane(e, block = "start") {
     const pane = $("pane"); if (!e) return;
-    const pr = pane.getBoundingClientRect(), r = e.getBoundingClientRect();
-    let top = pane.scrollTop + (r.top - pr.top) - (block === "start" ? 10 : (pr.height - r.height) / 2);
-    top = Math.max(0, Math.min(top, pane.scrollHeight - pane.clientHeight));
-    if (Math.abs(top - pane.scrollTop) < 2) return;
-    pane.scrollTo({ top, behavior: "smooth" });
-    for (let k = 0; k < 30; k++) { await wait(50); if (Math.abs(pane.scrollTop - top) < 2) break; }
+    const vt = PHONE ? 0 : pane.getBoundingClientRect().top;
+    const vh = PHONE ? window.innerHeight - nar.offsetHeight : pane.clientHeight;
+    const now = () => (PHONE ? window.scrollY : pane.scrollTop);
+    const max = PHONE ? document.documentElement.scrollHeight - window.innerHeight : pane.scrollHeight - pane.clientHeight;
+    const r = e.getBoundingClientRect();
+    let top = now() + (r.top - vt) - (block === "start" ? 10 : (vh - r.height) / 2);
+    top = Math.max(0, Math.min(top, max));
+    if (Math.abs(top - now()) < 2) return;
+    (PHONE ? window : pane).scrollTo({ top, behavior: "smooth" });
+    for (let k = 0; k < 30; k++) { await wait(50); if (Math.abs(now() - top) < 2) break; }
+  }
+  // スマホの全面の地図
+  const mapOpen = () => $("mapwrap").classList.contains("open");
+  async function closeMap() { if (mapOpen()) { closeMapView(); await wait(300); } }
+  async function openMap() {
+    const i = spotIdx(); if (i >= 0 && S.backSel !== S.back.opts[i]) selectBack(i);
+    if (!mapOpen()) { openMapView(); await wait(800); }
   }
   async function toForm() {
     await settle();
@@ -327,9 +349,10 @@
     setDefault(); S.genre = ""; syncForm(); drawTrace(); fitArea();
     await scrollPane($("pane").firstElementChild);
   }
-  async function toResults(genre = "") {
+  async function toResults(genre = "", keepMap = false) {
     await settle();
     closePop(); if (popup) popup.remove();
+    if (!keepMap) await closeMap();
     setDefault(); S.genre = genre; syncForm();
     if (S.view !== "back" || S.key !== condKey()) await doSearch();
   }
@@ -347,7 +370,8 @@
 
   // ---------------------------------------------------------------- 段（ms はその段を見せる長さ）
   let EX = null;   // はじめの条件の計算結果（スライドの例に使う）
-  const STEPS = [
+  // pc: PC だけの段、phone: スマホだけの段
+  const ALL = [
     // 表紙と 4 枚のスライドは、下の帯に文章を出さない（スライドと字幕の両方を読ませない）。帯は下に隠れる
     { chap: "はじめに", ms: 7000, slide: "title", prep: toForm, quiet: true },
     { chap: "背景", ms: 12000, slide: "s1", prep: toForm, quiet: true },
@@ -356,7 +380,7 @@
     { chap: "検証", ms: 12000, slide: "s4", prep: toForm, quiet: true },
     { chap: "使い方", ms: 8000, prep: toForm, mark: () => [fld("to"), fld("from")],
       html: () => `ここからは使い方です。まず、通う<b>病院</b>と、<b>家の近くのバス停</b>を選びます。かわまるの地区2 の病院・診療所 ${S.med.list.filter((h) => h.g === G).length} か所から選べます。` },
-    { chap: "使い方", ms: 9000, prep: toForm, mark: () => [document.querySelector(".maplibregl-popup-content")],
+    { chap: "使い方", ms: 9000, pc: true, prep: toForm, mark: () => [document.querySelector(".maplibregl-popup-content")],
       act: async () => {
         await wait(400);
         const c = map.getContainer().getBoundingClientRect(), p = map.project(xy("h" + S.hosp));
@@ -371,7 +395,7 @@
     { chap: "使い方", ms: 6000, prep: toForm, mark: () => [$("go")],
       act: () => tap($("go"), () => doSearch()),
       html: () => "「検索」を押すと、帰りの経路の候補が出ます。" },
-    { chap: "使い方", ms: 8000, prep: () => toResults(), mark: () => [$("map"), $("map2")],
+    { chap: "使い方", ms: 8000, pc: true, prep: () => toResults(), mark: () => [$("map"), $("map2")],
       act: async () => { const i = spotIdx(); if (i >= 0 && S.backSel !== S.back.opts[i]) selectBack(i); },
       html: () => "地図は左右に分かれます。<b>左は経路の全体</b>、<b>右は寄り道のまわり</b>を拡大した地図です。" },
     { chap: "使い方", ms: 9000, prep: () => toResults(), mark: () => [$("plain-body")],
@@ -394,12 +418,23 @@
         const b = o.steps.find((s) => s.type === "board");
         return `たとえば${esc(o.spot.s.name || o.spot.s.label)}で ${dur(o.stay)} 過ごし、${b ? fmt(b.t) + " の便で" : ""}帰ります。帰りの便を遅めにしたぶん、｜<b>診察が ${dur(o.slack || 0)} のびても間に合います</b>。`;
       } },
-    { chap: "使い方", ms: 9000, prep: async () => { await toResults(); const i = spotIdx(); if (i >= 0 && S.backSel !== S.back.opts[i]) selectBack(i); },
+    // スマホ: 結果の「地図」ボタンで、地図を全面に開く（上＝経路の全体、下＝寄り道のまわり）
+    { chap: "使い方", ms: 9000, phone: true,
+      prep: async () => { await toResults(); const i = spotIdx(); if (i >= 0 && S.backSel !== S.back.opts[i]) selectBack(i); await scrollPane($("spot-sec")); },
+      mark: () => (mapOpen() ? [$("map"), $("map2")] : [$("back-body").querySelector(".map-open")]),
+      tip: { at: () => (mapOpen() ? $("map2") : $("back-body").querySelector(".map-open")), side: () => (mapOpen() ? "top" : null) },
+      act: async () => { const b = $("back-body").querySelector(".map-open"); await wait(600); await tap(b, () => b.click()); },
+      html: () => "「地図」を押すと、地図が画面いっぱいに開きます。<b>上は経路の全体</b>、<b>下は寄り道のまわり</b>を拡大した地図です。" },
+    { chap: "使い方", ms: 9000, phone: true, prep: async () => { await toResults("", true); await openMap(); },
+      mark: () => [$("map2")], tip: { side: "top" },
+      html: () => "地図の線は<b>進む向きに流れます</b>。オレンジの実線がかわまる、点線が歩く道。下の地図で、病院から寄り道の場所、乗り場までの道が分かります。" },
+    { chap: "使い方", ms: 9000, pc: true, prep: async () => { await toResults(); const i = spotIdx(); if (i >= 0 && S.backSel !== S.back.opts[i]) selectBack(i); },
       mark: () => [$("map2")], tip: { side: "left", align: "top" },
       html: () => "地図の線は<b>進む向きに流れます</b>。オレンジの実線がかわまる、点線が歩く道。右の地図で、｜病院から寄り道の場所、乗り場までの道が分かります。" },
-    { chap: "使い方", ms: 7000, prep: () => toResults(), mark: () => [$("back-tabs").querySelector(".tab.on"), $("map")], tip: { at: () => $("back-tabs") },
+    { chap: "使い方", ms: 7000, prep: () => toResults(), mark: () => (PHONE ? [$("back-tabs").querySelector(".tab.on")] : [$("back-tabs").querySelector(".tab.on"), $("map")]),
+      tip: { at: () => $("back-tabs") },
       act: () => pickTab(spotIdx("supermarket")),
-      html: () => "タブを切り替えると、地図もその経路に変わります。" },
+      html: () => (PHONE ? "タブを切り替えると、ほかの寄り道の経路に変わります。「地図」を押すと、その経路の地図が開きます。" : "タブを切り替えると、地図もその経路に変わります。") },
     { chap: "使い方", ms: 9000, prep: () => toResults(), mark: () => [fld("genre")],
       act: async () => {
         await scrollPane($("pane").firstElementChild);
@@ -410,7 +445,8 @@
       html: () => "ジャンルを<b>「座って待てる場所」</b>にすると、｜公民館や公園など、座って待てるところに絞り込めます。" },
     { chap: "おわりに", ms: 6000, slide: "end", quiet: true },
   ];
-  const TOTAL = STEPS.reduce((a, s) => a + s.ms, 0);
+  const stepsFor = (ph) => ALL.filter((s) => !(ph ? s.pc : s.phone));
+  let STEPS = stepsFor(false), TOTAL = STEPS.reduce((a, s) => a + s.ms, 0);
 
   // ---------------------------------------------------------------- 進め方
   const D = { on: false, i: -1, token: 0, timer: null, start: 0, left: 0, paused: false, searching: null };
@@ -470,6 +506,10 @@
   async function start() {
     if (D.on || !window.READY) return;
     const btn = $("demo-btn"); btn.disabled = true;
+    PHONE = phoneNow();
+    STEPS = stepsFor(PHONE); TOTAL = STEPS.reduce((a, s) => a + s.ms, 0);
+    stage.classList.toggle("pt", PHONE);
+    document.body.classList.toggle("demo-phone", PHONE);
     await toForm();
     EX = await example();
     stage.innerHTML = slTitle() + sl1() + sl2() + sl3(EX) + sl4(EX) + slEnd();
@@ -485,10 +525,11 @@
   function end() {
     D.on = false; D.token++; clearTimeout(D.timer);
     mark(null); curOff(); hideSlides(); tipSay(null);
-    document.body.classList.remove("demo", "quiet");
+    if (mapOpen()) closeMapView();
+    document.body.classList.remove("demo", "quiet", "demo-phone");
     setTimeout(() => { for (const m of [map, map2]) if (m) m.resize(); if (S.view !== "back") fitArea(); }, 50);
   }
-  window.DEMO = { start, end, go: (i) => go(i), steps: STEPS.length, total: TOTAL, state: D };
+  window.DEMO = { start, end, go: (i) => go(i), get steps() { return STEPS.length; }, get total() { return TOTAL; }, state: D, get phone() { return PHONE; } };
 
   $("demo-btn").onclick = () => (D.on ? end() : start());
   nar.querySelector(".ctl").onclick = (e) => {
