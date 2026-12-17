@@ -326,7 +326,7 @@
           if (T - a.td > W + 30 * 60) continue;
           const f = this.stayFit(sp, a.td + 120 + w1, T - a.td - 120 - w1 - w2);
           if (!f) continue;
-          cands.push({ a, sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 2 * a.extra + 0.5 * f.rest });
+          cands.push({ a, sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 2 * a.extra + 0.5 * f.cost });
         }
       }
       for (const c of pick(cands)) {
@@ -400,7 +400,7 @@
             if (w1 > 10 * 60) continue;
             const f = this.stayFit(sp, r.first.bus.td + 120 + w1, wait - 120 - w1 - w2);
             if (!f) continue;
-            cands.push({ sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + 0.5 * f.rest });
+            cands.push({ sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + 0.5 * f.cost });
           }
           for (const c of pick(cands)) opts.push(this.railRouteGo(O, H, T, r, c));
         }
@@ -416,7 +416,7 @@
           if (w1 > 12 * 60) continue;
           const f = this.stayFit(sp, t0 + w1, T - t0 - w1 - w2);
           if (!f) continue;
-          cands.push({ sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 0.5 * f.rest, from, t0, hosp: true });
+          cands.push({ sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 0.5 * f.cost, from, t0, hosp: true });
         }
         for (const c of pick(cands)) opts.push(this.railRouteGo(O, H, T, r, c));
       }
@@ -523,7 +523,7 @@
           const f = this.stayFit(sp, T + w1, d.tp - T - w1 - w2);
           if (!f) continue;
           // 遅い便に乗るほうを先に（診察がのびても間に合う）
-          cands.push({ d, sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 0.5 * f.rest - (buffer ? 0.3 * (d.tp - now.tp) : -0.2 * (d.tp - now.tp)) });
+          cands.push({ d, sp, w1, w2, stay: f.stay, rest: f.rest, score: w1 + w2 + 0.5 * f.cost - (buffer ? 0.3 * (d.tp - now.tp) : -0.2 * (d.tp - now.tp)) });
         }
       }
       for (const c of pick(group ? cands.filter((c) => c.sp.s.group === group) : cands, group ? 4 : 2)) {
@@ -586,7 +586,7 @@
             if (w1 > 10 * 60) continue;
             const f = this.stayFit(sp, r.arr + PLAT + w1, wait - w1 * 2);
             if (!f) continue;
-            cands.push({ sp, w1, w2: w1, stay: f.stay, rest: f.rest, score: w1 + 0.5 * f.rest });
+            cands.push({ sp, w1, w2: w1, stay: f.stay, rest: f.rest, score: w1 + 0.5 * f.cost });
           }
           for (const c of pick(cands)) opts.push(this.railRouteBack(H, O, T, r, c));
         }
@@ -659,7 +659,9 @@
     sAlight(a, home) { return { type: "alight", t: a.td, stop: a.r.d, home: !!home }; }
     sWalk(from, to, t) { const sec = this.walkS(from, to); return { type: "walk", t, sec, from, to }; }
     // 寄り道の場所 sp に tA に着き、長くて win 秒いられるとき: 開いていて、ふつう過ごせる長さに収まる分を返す（無理なら null）
-    //   {stay: 過ごす秒, rest: 残り（次の場所で待つ）}
+    //   {stay: 過ごす秒, rest: 残り（次の場所で待つ）, cost: 並べる順の重み}
+    //   便までの時間は、閉まるまでなら寄り道の場所でまるごと過ごす（乗り場で待たせない）。
+    //   ふつう過ごせる長さ（max）を超えるぶんは、並べる順で少し後ろにするだけ
     stayFit(sp, tA, win) {
       const s = sp.s, R = STAY[s.kind];
       if (!R || win < MIN_STAY) return null;
@@ -670,9 +672,10 @@
       const sp0 = spans.find(([a, b]) => tA >= a && tA + MIN_STAY <= b);
       if (!sp0) return null;
       if (R.meal && !((tA >= H_(11) && tA <= H_(13.5)) || tA >= H_(17))) return null;
-      const stay = Math.min(win, R.max, sp0[1] - tA);
+      const stay = Math.min(win, sp0[1] - tA);
       if (stay < MIN_STAY) return null;
-      return { stay, rest: win - stay };
+      const rest = win - stay;
+      return { stay, rest, cost: rest + 0.5 * Math.max(0, stay - R.max) };
     }
     sStay(sp, t, sec) { return { type: "stay", t, sec, spot: sp.s, key: sp.key }; }
     sHosp(H, t, until) { return { type: "hospital", t, h: H.id, until }; }

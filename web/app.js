@@ -348,19 +348,16 @@ function panel(o) {
   let tag = "", ttl = "", note = "";
   const risk = o.slack != null ? (o.slack < 15 * 60 ? ` <span class="tag risk">診察がのびると乗り遅れる</span>` : ` <span class="tag safe">診察が ${dur(o.slack)} のびても間に合う</span>`) : "";
   switch (o.kind) {
-    case "direct": {
-      const g = mins(o.gap);
+    case "direct":
       tag = risk.trim();
-      ttl = g <= 10 ? `終わってすぐ帰る` : `終わってすぐの便。乗り場で ${dur(o.gap)} 待つ`;
       break;
-    }
     case "wait":
       tag = risk.trim();
       ttl = `余裕をもって遅い便に乗る。病院で ${dur(o.gap)} 待つ`;
       break;
     case "spot": {
-      tag = risk.trim();
-      ttl = `病院のまわりの${esc(o.spot.s.label)}で ${dur(o.stay)} 過ごす`;
+      const s = o.spot.s;
+      tag = `<span class="tag ${s.group}"><span class="ic ic-${KIND_ICON[s.kind]}"></span>${esc(s.label)} ${dur(o.stay)}</span>${risk}`;
       break;
     }
     case "walkonly":
@@ -379,7 +376,7 @@ function panel(o) {
       <div class="tp-row"><div class="tp-time">${fmt(t0)} <span class="ar">→</span> ${fmt(t1)} <span class="tp-dur">(${dur(t1 - t0)})</span></div>
         <span class="map-on" title="地図に表示中"><span class="ic ic-map-search-outline"></span>表示中</span>
         <button type="button" class="map-open" aria-label="経路を地図で確認"><span class="ic ic-map-search-outline"></span>地図</button></div>
-      <div class="tp-ttl">${ttl}</div>
+      ${ttl ? `<div class="tp-ttl">${ttl}</div>` : ""}
       <div class="tp-tags">${tag}</div>
       ${note}</div>
     ${rtHtml(items)}`;
@@ -428,13 +425,12 @@ function routeItems(legs) {
 function rtRow(x, i, items) {
   if (x.kind === "seg") {
     if (x.mode === "bus") return `<div class="rt-seg bus"><div class="rt-t"></div><div class="rt-rail"><i style="background:${x.color}"></i></div>
-      <div class="rt-body"><div class="rt-mode" style="color:${x.color}"><span class="ic ic-van"></span>デマンドバス かわまる ${esc(S.data.districts[x.g].name)}</div>
-      <div class="rt-mt">${fmt(x.t0)} 発 → ${fmt(x.t1)} 着（${mins(x.t1 - x.t0)}分）</div>${x.share ? `<div class="rt-mt share"><span class="ic ic-account-group"></span>乗り合い: ほかに ${x.share.pax} 人が乗ります</div>` : ""}</div></div>`;
+      <div class="rt-body"><div class="rt-mode" style="color:${x.color}"><span class="ic ic-van"></span>デマンドバス かわまる ${esc(S.data.districts[x.g].name)}<span class="rt-min">${mins(x.t1 - x.t0)}分</span></div>${x.share ? `<div class="rt-mt share"><span class="ic ic-account-group"></span>乗り合い: ほかに ${x.share.pax} 人が乗ります</div>` : ""}</div></div>`;
     return `<div class="rt-seg walk"><div class="rt-t"></div><div class="rt-rail"><i style="border-color:${x.color}"></i></div>
       <div class="rt-body"><div class="rt-mode walk"><span class="ic ic-walk"></span>${x.label ? esc(x.label) + " 約" : "徒歩"} ${mins(x.sec)}分</div></div></div>`;
   }
   const end = i === 0 || i === items.length - 1;
-  const ic = x.type === "hosp" ? "hospital-building" : x.type === "spot" ? GROUP_ICON[x.group] : end || x.type === "home" ? "home-variant" : "bus-stop";
+  const ic = x.type === "hosp" ? "hospital-building" : x.type === "spot" ? GROUP_ICON[x.group] : "bus-stop";
   const times = [x.arr != null ? `<b>${fmt(x.arr)}</b>` : "", x.dep != null && x.dep !== x.arr ? `<span>${fmt(x.dep)}</span>` : ""].filter(Boolean);
   return `<div class="rt-node ${x.type}${end ? " end" : ""}"><div class="rt-t">${x.arr == null && x.dep != null ? `<b>${fmt(x.dep)}</b>` : times.join("")}</div>
     <div class="rt-rail"><span class="dot ${x.type}"><span class="ic ic-${ic}"></span></span></div>

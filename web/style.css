@@ -345,7 +345,8 @@ form select:invalid, form select.empty { color: #868e96; }
 .tp-time .ar { color: #adb5bd; font-weight: 400; }
 .tp-time .tp-dur { font-size: 14px; font-weight: 600; color: var(--sub); }
 .tp-ttl { font-size: 14px; font-weight: 700; margin: 4px 0 6px; }
-.tp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.rt-min { margin-left: 10px; font-weight: 600; color: var(--ink); }
 .tp-tags .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; background: #eef1f4; color: var(--sub); }
 .tp-tags .tag .ic { width: 14px; height: 14px; }
 .tp-tags .tag.rest { background: #f6ece5; color: var(--rest); } .tp-tags .tag.errand { background: #e6f4ea; color: var(--errand); } .tp-tags .tag.sit { background: #e7f0fa; color: var(--sit); }

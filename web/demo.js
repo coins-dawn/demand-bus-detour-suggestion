@@ -172,7 +172,7 @@
             <li>便までの時間に、<b>開いていて歩いて行ける</b>寄り道の場所を探す</li></ol></div>
         <div class="d-ar rise" style="--d:2.6">${I("arrow-right-bold")}</div>
         <div class="outc rise" style="--d:3"><div class="hd">帰りの経路の候補</div>
-          ${show ? `<div class="d-tm">${fmt(show.start)} → ${fmt(show.end)}</div><div class="d-ln">${esc(show.spot.s.label)}で ${dur(show.stay)} 過ごす</div>
+          ${show ? `<div class="d-tm">${fmt(show.start)} → ${fmt(show.end)}</div><div class="d-ln">${esc(show.spot.s.label)} ${dur(show.stay)}</div>
           <span class="ok">診察が ${dur(show.slack || 0)} のびても間に合う</span>` : ""}
           <div class="tabs3"><span class="on">カフェ</span><span>スーパー</span><span>公民館</span></div></div>
       </div></div>
@@ -399,7 +399,7 @@
       act: async () => { const i = spotIdx(); if (i >= 0 && S.backSel !== S.back.opts[i]) selectBack(i); },
       html: () => "地図は左右に分かれます。<b>左は経路の全体</b>、<b>右は寄り道のまわり</b>を拡大した地図です。" },
     { chap: "使い方", ms: 9000, prep: () => toResults(), mark: () => [$("plain-body")],
-      act: async () => { await scrollPane($("res")); await tap($("plain-body").querySelector(".tp-ttl"), () => selectBack(0)); },
+      act: async () => { await scrollPane($("res")); await tap($("plain-body").querySelector(".tp-time"), () => selectBack(0)); },
       html: () => {
         const o = S.back && S.back.opts[0];
         if (!o || o.kind === "spot") return "いちばん上は、寄り道しないで帰る経路です。";
