@@ -27,7 +27,7 @@
   icStyle.textContent = ["cursor-default", "file-document-outline", "check-circle", "close-circle", "help-circle-outline", "clock-alert-outline",
     "arrow-right-bold", "database-outline", "play-circle-outline", "stop-circle-outline", "calendar-check", "timer-sand", "chevron-double-right",
     "account-voice", "bus-clock", "skip-previous", "skip-next", "pause", "play", "close", "van-passenger", "bus-stop", "tree", "library",
-    "map-marker-path", "hospital-building", "home-variant", "walk", "coffee", "cart", "bench", "silverware-fork-knife", "book-open-variant"]
+    "map-marker-path", "hospital-building", "home-variant", "walk", "coffee", "cart", "bench", "silverware-fork-knife", "book-open-variant", "hamburger", "pill", "store-24-hour", "bread-slice", "email", "bank"]
     .map((n) => `.ic-${n}{--m:url(icons/${n}.svg)}`).join("");
   document.head.appendChild(icStyle);
 
@@ -105,7 +105,7 @@
     for (let j = 0; j < st.length; j++) {
       const s = st[j];
       if (s.type === "walk" && s.sec > 0) out.push({ k: "walk", a: s.t, b: s.t + s.sec });
-      else if (s.type === "stay") out.push({ k: "stay", a: s.t, b: s.t + s.sec, name: s.spot.label });
+      else if (s.type === "stay") out.push({ k: "stay", a: s.t, b: s.t + s.sec, name: s.spot.label, kind: s.spot.kind });
       else if (s.type === "waitstop" && s.sec > 0) out.push({ k: "wait", a: s.t, b: s.t + s.sec });
       else if (s.type === "board") { const al = st.slice(j + 1).find((x) => x.type === "alight"); out.push({ k: "bus", a: s.t, b: al ? al.t : s.t }); }
     }
@@ -123,8 +123,8 @@
       const pc = (t) => ((t - A) / (B - A)) * 100;
       const bar = (s) => {
         const w = pc(s.b) - pc(s.a);
-        const lab = s.k === "wait" ? `${I("timer-sand")}${w > 9 ? (PHONE ? dur(s.b - s.a) : `乗り場で ${dur(s.b - s.a)} 待つ`) : ""}`
-          : s.k === "stay" ? `${I("coffee")}${s.name}で ${dur(s.b - s.a)}`
+        const lab = s.k === "wait" ? `${I("timer-sand")}${w > 15 && !PHONE ? `乗り場で ${dur(s.b - s.a)} 待つ` : w > 5 ? dur(s.b - s.a) : ""}`
+          : s.k === "stay" ? `${I(KIND_ICON[s.kind] || "coffee")}${s.name}で ${dur(s.b - s.a)}`
           : s.k === "bus" ? `${I("van-passenger")}${w > (PHONE ? 24 : 9) ? "かわまる" : ""}` : "";
         return `<div class="seg k-${s.k}" style="left:${pc(s.a)}%;width:${w}%">${lab}</div>`;
       };
@@ -151,7 +151,7 @@
           <div class="d-ar rise" style="--d:1.5">${I("chevron-double-right")}</div>
           <div class="st rise" style="--d:2"><div class="hd"><span class="n">3</span>予約した便で帰る</div><p>診察がのびても、寄り道を短くするだけ。<b>便に乗り遅れない</b></p><div class="ics">${I("van-passenger")}</div></div>
         </div>${html}</div></div>
-      <div class="src">時刻の帯は、このサービスのシミュレーションの結果（2026年7月1日（水）の実際の予約の記録をもとにした計算）。</div></section>`;
+      <div class="src">時刻の帯は、このサービスのシミュレーションの結果（${ex.date}の実際の予約の記録をもとにした計算）。</div></section>`;
   }
   function sl4(ex) {
     const n = S.med.list.filter((h) => h.g === G).length;
@@ -515,13 +515,15 @@
     }
     await Promise.race([document.fonts.load("700 40px 'ZMG Demo'", stage.textContent.slice(0, 2000)), wait(3000)]).catch(() => {});
   }
+  // "20260711" → 「2026年7月11日（土）」
+  const dateJa = (d) => { const x = S.data.days.find((y) => y.date === d); return `${+d.slice(0, 4)}年${+d.slice(4, 6)}月${+d.slice(6)}日${x ? `（${x.wd}）` : ""}`; };
   async function example() {
     await loadDoor(G);
     const r = trip.back(DEFAULT.hosp, DEFAULT.stop, DEFAULT.E, { buffer: true, group: null });
     const opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
     const spots = opts.filter((o) => o.kind === "spot");
     return { plain: opts.find((o) => o.kind !== "spot"), rec: spots.find((o) => (o.slack || 0) >= 15 * 60) || spots[0],
-      hname: medOf(DEFAULT.hosp).name, sname: stopName(DEFAULT.stop) };
+      hname: medOf(DEFAULT.hosp).name, sname: stopName(DEFAULT.stop), date: dateJa(DEFAULT.date) };
   }
   async function start() {
     if (D.on || !window.READY) return;
