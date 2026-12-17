@@ -403,8 +403,7 @@
       html: () => {
         const o = S.back && S.back.opts[0];
         if (!o || o.kind === "spot") return "いちばん上は、寄り道しないで帰る経路です。";
-        const why = breakIn(S.E, S.E + o.gap) ? "運転手の休憩とかさなり" : "ほかの予約で埋まっていて";
-        return mins(o.gap) > 10 ? `いちばん上は、寄り道しないで帰る経路。${fmt(S.E)} に診察が終わっても、｜すぐの便は${why}、<b>乗り場で ${dur(o.gap)} 待ちます</b>。`
+        return mins(o.gap) > 10 ? `いちばん上は、寄り道しないで帰る経路。${fmt(S.E)} に診察が終わっても、｜帰りの便まで<b>乗り場で ${dur(o.gap)} 待ちます</b>。`
           : "いちばん上は、寄り道しないで帰る経路です。";
       } },
     { chap: "使い方", ms: 8000, prep: () => toResults(), mark: () => [$("back-tabs")],

@@ -246,11 +246,6 @@ function placeName(k) {
   if (k[0] === "s") { const s = S.data.spots[+k.slice(1)]; return s.name || s.label; }
   return stopName(k);
 }
-// [a, b) に運転手の休憩がかかるなら、その説明
-function breakIn(a, b) {
-  const br = S.data.service.breaks.find(([x, y]) => Engine.hm(x) < b && Engine.hm(y) > a);
-  return br ? `${br[0]}〜${br[1]} は運転手の休憩で、かわまるが動きません。` : "";
-}
 const endT = () => S.E;
 
 // 帰り: 実績の予約を受け付け直した車の予定に差し込む。診察がのびても間に合う遅い便も出す
@@ -357,7 +352,6 @@ function panel(o) {
       const g = mins(o.gap);
       tag = risk.trim();
       ttl = g <= 10 ? `終わってすぐ帰る` : `終わってすぐの便。乗り場で ${dur(o.gap)} 待つ`;
-      if (g > 10) note = `<p class="note">${breakIn(endT(), endT() + o.gap) || "すぐあとの便は、ほかの予約で埋まっています。"}</p>`;
       break;
     }
     case "wait":
@@ -400,10 +394,9 @@ function routeItems(legs) {
       if (x.dep != null) last.dep = x.dep;
       if (last.arr == null && x.arr != null) last.arr = x.arr;
       last.subs.push(...(x.subs || []));
-      last.tags = [...new Set([...last.tags, ...(x.tags || [])])];
       return last;
     }
-    const n = Object.assign({ kind: "node", key, subs: [], tags: [], arr: null, dep: null }, x);
+    const n = Object.assign({ kind: "node", key, subs: [], arr: null, dep: null }, x);
     items.push(n); return n;
   };
   for (const [o, color] of legs) {
@@ -412,20 +405,20 @@ function routeItems(legs) {
       switch (s.type) {
         case "start": node(s.place, { name: placeName(s.place), dep: s.t, type: s.place[0] === "h" ? "hosp" : "stop" }); break;
         case "goal": node(s.place, { name: placeName(s.place), arr: s.t, type: s.place[0] === "h" ? "hosp" : "stop" }); break;
-        case "board": node(s.stop, { name: stopName(s.stop), dep: s.t, tags: ["乗車"], type: "stop" }); board = s; break;
+        case "board": node(s.stop, { name: stopName(s.stop), dep: s.t, type: "stop" }); board = s; break;
         case "alight":
           items.push({ kind: "seg", mode: "bus", color, t0: board.t, t1: s.t, g: board.g, share: board.share });
-          node(s.stop, { name: stopName(s.stop), arr: s.t, tags: [s.home ? "降車（家の近く）" : "降車"], type: s.home ? "home" : "stop" }); break;
+          node(s.stop, { name: stopName(s.stop), arr: s.t, type: s.home ? "home" : "stop" }); break;
         case "waitstop": if (s.sec > 5 * 60) node(s.stop, { name: stopName(s.stop), arr: s.t, type: "stop", subs: [`${s.where || "乗り場"}で ${dur(s.sec)} 待つ`] }); break;
         case "waithosp": if (s.sec > 5 * 60) node("h" + s.h, { name: medOf(s.h).name, dep: s.t + s.sec, type: "hosp", subs: [`病院で ${dur(s.sec)} 待つ`] }); break;
         case "walk": if (s.sec > 0) items.push({ kind: "seg", mode: "walk", color, sec: s.sec }); break;
         case "stay": {
           const sp = s.spot;
-          node(s.key, { name: sp.name || sp.label, arr: s.t, dep: s.t + s.sec, type: "spot", group: sp.group, tags: ["寄り道"],
+          node(s.key, { name: sp.name || sp.label, arr: s.t, dep: s.t + s.sec, type: "spot", group: sp.group,
             subs: [`<span class="c-${sp.group}"><span class="ic ic-${GROUP_ICON[sp.group]}"></span>${esc(sp.label)}で ${dur(s.sec)} 過ごす</span>`] });
           break;
         }
-        case "hospout": node("h" + s.h, { name: medOf(s.h).name, dep: s.t, type: "hosp", tags: ["病院"] }); break;
+        case "hospout": node("h" + s.h, { name: medOf(s.h).name, dep: s.t, type: "hosp" }); break;
       }
     }
   }
@@ -445,7 +438,7 @@ function rtRow(x, i, items) {
   const times = [x.arr != null ? `<b>${fmt(x.arr)}</b>` : "", x.dep != null && x.dep !== x.arr ? `<span>${fmt(x.dep)}</span>` : ""].filter(Boolean);
   return `<div class="rt-node ${x.type}${end ? " end" : ""}"><div class="rt-t">${x.arr == null && x.dep != null ? `<b>${fmt(x.dep)}</b>` : times.join("")}</div>
     <div class="rt-rail"><span class="dot ${x.type}"><span class="ic ic-${ic}"></span></span></div>
-    <div class="rt-body"><div class="rt-name">${esc(x.name)}${x.tags.map((t) => `<span class="rt-tag">${t}</span>`).join("")}</div>
+    <div class="rt-body"><div class="rt-name">${esc(x.name)}</div>
     ${x.subs.map((t) => `<div class="rt-sub">${t}</div>`).join("")}</div></div>`;
   }
 const rtHtml = (items) => `<div class="rt">${items.map((x, i) => rtRow(x, i, items)).join("")}</div>`;
@@ -593,7 +586,6 @@ function legend(shown) {
     const has = (t) => shown.some(([o]) => o.steps.some((s) => s.type === t));
     if (has("board")) rows.push(`<div>${SW.bus(ME)}かわまる</div>`);
     if (has("walk")) rows.push(`<div>${SW.walk(ME)}歩く</div>`);
-    rows.push(`<div class="sub">線は進む向きに流れます</div>`);
   } else {
     rows.push(`<div><span class="lg-stop" style="background:${COLORS[G]}"></span>かわまるのバス停（${esc(S.data.districts[G].name)}）</div>`);
     rows.push(`<div><span class="lg-dot" style="background:#e03131"></span>病院・診療所</div>`);
@@ -684,7 +676,7 @@ async function buildMap(container, opt = {}) {
   m.addControl(new maplibregl.AttributionControl({ compact: !!opt.compact, customAttribution:
     `データ: <a href="https://ckan.odpt.org/" target="_blank" rel="noopener">公共交通オープンデータセンター</a>・医療情報ネット ほか／<a href="about.html">出典の詳細</a>` }), "bottom-right");
   await new Promise((r) => m.on("load", r));
-  m.addImage("pin-home", await pin("home-variant", "#343a40"));
+  m.addImage("pin-home", await pin("bus-stop", "#343a40"));
   m.addImage("pin-hosp", await pin("hospital-building", "#c92a2a"));
   for (const g of Object.keys(GROUP_ICON)) m.addImage("pin-" + g, await pin(GROUP_ICON[g], GROUP_COLOR[g]));
   m.addImage("hosp", await icon("hospital-building", "#fff", "#e03131", 32));
