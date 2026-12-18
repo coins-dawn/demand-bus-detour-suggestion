@@ -42,6 +42,10 @@
   const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
   const block = el(`<div class="demo-block" aria-hidden="true"></div>`);
   const wrap = el(`<div class="stage-wrap" aria-live="polite"><div class="stage" id="demo-stage"></div></div>`);
+  // スライドがあとどれくらいで次へ進むかの輪（右上）。円周 2π×9 ≒ 56.5
+  const RING = 56.5;
+  const ring = el(`<div class="d-ring" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="tk"/>
+    <circle cx="12" cy="12" r="9" class="rm" stroke-dasharray="${RING}" stroke-dashoffset="0" transform="rotate(-90 12 12)"/></svg></div>`);
   const nar = el(`<div class="nar" role="region" aria-label="プレゼンテーションの操作">
       <div class="bar"></div>
       <div class="ctl">
@@ -85,7 +89,7 @@
       <h2>デマンド交通の利用目的で<i class="pt-br"></i>1番多いのは<em>通院</em></h2>
       <div class="body">
         <div class="d-col">
-          <div class="d-h rise" style="--d:0">全国182の市区町村のアンケート結果：<br>デマンド交通の利用目的で1番多いのは<span class="nw">「<em>市民の通院</em>」</span></div>
+          <div class="d-h rise" style="--d:0">全国182市区町村のアンケート結果：<br>最も利用されるのは<span class="nw">「<em>市民の通院</em>」</span></div>
           <div class="d-pie">
             <svg class="pie rise" style="--d:.6" viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="通院 48.4%、買物 31.3%、通学 4.4%、その他 4.3%、記載なし 11.6%">${slices}</svg>
             <div class="lgs">${leg}</div>
@@ -93,7 +97,7 @@
           <div class="d-cite rise" style="--d:2.4">出典: 国土交通政策研究所「国土交通政策研究 第153号」（2019年10月）</div>
         </div>
         <div class="d-col">
-          <div class="d-h rise" style="--d:.3">ODPT公開のデマンド交通利用実績でも<br><span class="nw">「<em>通院</em>」が上位に並ぶ</span></div>
+          <div class="d-h rise" style="--d:.3">ODPT公開のデマンド交通利用実績でも<br><span class="nw">「<em>医療機関</em>」で降りる人が上位に並ぶ</span></div>
           <table class="d-tbl">
             <thead class="rise" style="--d:2.3"><tr><th>サービス</th><th>通院の割合</th><th>ランキング</th></tr></thead>
             <tbody>${rows}</tbody>
@@ -107,7 +111,7 @@
       <h2>診察が終わる時間が読めないから、<i class="pt-br"></i><em>デマンド交通を予約しづらい</em></h2>
       <div class="body">
         <div class="ina">
-          <div class="d-h rise" style="--d:0">長野県伊那市「ぐるっとタクシー」の利用実績：<br>病院へは乗るのに、<span class="nw">帰りは乗らない</span></div>
+          <div class="d-h rise" style="--d:0">長野県伊那市「ぐるっとタクシー」の利用実績：<br><em>病院へは乗るのに、<span class="nw">帰りは乗らない</span></em></div>
           <div class="gt">
             <div class="gt-ttl rise" style="--d:.4">病院・診療所との行き来の件数（2020年4月〜2022年8月）</div>
             <div class="gr go rise" style="--d:.7"><div class="lb">${I("home-variant")}${I("arrow-right-bold", "arr")}${I("hospital-building")}<b>行き</b></div>
@@ -499,6 +503,8 @@
     const st = STEPS[D.i], el2 = st ? Math.min(st.ms, D.paused ? st.ms - D.left : performance.now() - D.start) : 0;
     nar.querySelector(".bar").style.width = ((done + el2) / TOTAL * 100) + "%";
     nar.querySelector(".cnt").textContent = `${D.i + 1} / ${STEPS.length}`;
+    // スライドの右上の輪: その段の残り時間のぶんだけ残る（「終電のあと」の字幕の輪と同じ）。止めているあいだは止まる
+    if (st && st.slide) ring.querySelector(".rm").style.strokeDashoffset = (RING * el2 / st.ms).toFixed(2);
     if (D.on) setTimeout(progress, 250);
   }
   async function go(i) {
@@ -510,6 +516,9 @@
     mark(null);
     document.body.classList.toggle("quiet", !!st.quiet);
     if (st.slide) showSlide(st.slide); else { hideSlides(); }
+    if (st.slide) {   // 輪は満ちた状態から。前の段の残りから巻き戻る動きは見せない
+      const rm = ring.querySelector(".rm"); rm.style.transition = "none"; rm.style.strokeDashoffset = "0"; void rm.getBoundingClientRect(); rm.style.transition = "";
+    }
     curOff();   // 押す段だけ、指を出す
     const t0 = performance.now();
     try { if (st.prep) await st.prep(); } catch (e) { console.error(e); }
@@ -558,7 +567,7 @@
     document.body.classList.toggle("demo-phone", PHONE);
     await toForm();
     EX = await example();
-    stage.innerHTML = slTitle() + sl1() + sl2() + sl3(EX) + sl4(EX) + slEnd();
+    stage.innerHTML = slTitle() + sl1() + sl2() + sl3(EX) + sl4(EX) + slEnd(); stage.appendChild(ring);
     await loadFont();
     btn.disabled = false;
     D.on = true; D.paused = false; curXY = null;
