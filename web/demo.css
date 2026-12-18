@@ -110,7 +110,6 @@ body.demo .demo-cur.on { display: block; }
 .d-h { font-size: 21px; font-weight: 800; line-height: 1.45; }
 .d-h em { font-style: normal; color: var(--brand-dark); }
 .d-h .nw { white-space: nowrap; }
-.d-note { font-size: 13.5px; line-height: 1.55; color: var(--sub); }
 .d-pie { display: flex; align-items: center; gap: 30px; }
 .d-pie .pie { flex: none; width: 230px; height: 230px; }
 .d-pie .pie path { stroke: #fff; stroke-width: .02; stroke-linejoin: round; }
@@ -251,7 +250,6 @@ body.demo .demo-cur.on { display: block; }
 .stage.pt .d-col { flex: none; gap: 12px; }
 .stage.pt .d-col + .d-col { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); }
 .stage.pt .d-h { font-size: 17px; }
-.stage.pt .d-note { font-size: 11px; }
 .stage.pt .d-pie { gap: 18px; }
 .stage.pt .d-pie .pie { width: 150px; height: 150px; }
 .stage.pt .d-pie .lgs { gap: 5px; }

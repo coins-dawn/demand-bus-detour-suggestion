@@ -90,7 +90,6 @@
             <svg class="pie rise" style="--d:.6" viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="通院 48.4%、買物 31.3%、通学 4.4%、その他 4.3%、記載なし 11.6%">${slices}</svg>
             <div class="lgs">${leg}</div>
           </div>
-          <div class="d-note rise" style="--d:2.4">デマンド交通を入れている 182 市区町村の回答（最もあてはまる目的を 1 つ）。記載なしは、図に値の載っていない分</div>
         </div>
         <div class="d-col">
           <div class="d-h rise" style="--d:.3">ODPT公開の利用実績でも<span class="nw">「<em>通院</em>」が上位に並ぶ</span></div>
@@ -98,7 +97,6 @@
             <thead class="rise" style="--d:2.3"><tr><th>サービス</th><th>通院の割合</th><th>ランキング</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
-          <div class="d-note rise" style="--d:4.4">降りた乗り場の名前で行き先を種類に分け、「その他」を除いて順位を付けた。15 サービスのうち通院の割合が大きい 5 つ</div>
         </div>
       </div>
       <div class="src">出典: 国土交通政策研究所「国土交通政策研究 第153号 多様な地域公共交通サービスの導入状況に関する調査研究」（2019年10月）図3-2-4／公共交通オープンデータセンターの乗降実績（CC BY 4.0）: かわまる（川越市、提供 順風路株式会社）2025年8月〜2026年7月、イータク（坂井市）・あんなカー（安中市）・たまGO（玉村町）・愛タク（富岡市）（提供 MONET Technologies株式会社）2025年10月〜2026年3月</div></section>`;
