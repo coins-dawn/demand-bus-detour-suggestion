@@ -53,7 +53,8 @@
 
   // ---------------------------------------------------------------- スライド
   const LOGO = `<span class="logo"><span class="van"><span class="k">デマンド交通</span><span class="m">寄り道提案ナビ</span><span class="w l"></span><span class="w r"></span></span></span>`;
-  const TAG = `診察が終わる時刻が読めなくても<i class="pt-br"></i><em>帰りの便は先に予約</em><br>空いた時間は<em>寄り道</em>に`;
+  // 表紙のキャッチコピー（2026-12-18 ユーザー指定）。「」の中だけオレンジ
+  const TAG = `デマンド交通×通院の課題<br>「<em>診察が終わる時間が読めない、<i class="pt-br"></i>予約しづらい</em>」<br>を解決します`;
   function slTitle() {
     return `<section class="slide title" data-id="title">
       <div class="rise" style="--d:0">${LOGO}</div>
