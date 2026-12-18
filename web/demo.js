@@ -9,18 +9,25 @@
 (() => {
   let PHONE = false;   // 始めたときの画面の幅で決める
   const phoneNow = () => matchMedia("(max-width: 900px)").matches;
-  // ---------------------------------------------------------------- かわまるの降りた場所（集計済みの数字）
-  // 乗降実績 2025-08〜2026-07 の 14,938 件を、降りた乗り場の名前で分けたもの。
-  // 名前に病院・クリニック・医院・診療所・〜科・歯科などを含む → 医療機関、駅 → 駅、スーパーの名前など → 買い物、
-  // 郵便局・銀行・JA、公民館・市民センター・公園・学校など → 公共施設。残りは家の近くの目印など（2026-12-14 集計）
-  const DEST = { n: 14938, rows: [
-    ["医療機関", "病院・診療所・歯科など", 32.7, true],
-    ["駅", "", 21.0],
-    ["公共施設・公園", "公民館・市民センターなど", 16.5],
-    ["買い物", "スーパー・ドラッグストアなど", 11.7],
-    ["郵便局・銀行・JA", "", 7.3],
-    ["その他", "家の近くの目印など", 10.9],
-  ] };
+  // ---------------------------------------------------------------- 1. 背景の数字（集計済み）
+  // 左: 国土交通政策研究所『国土交通政策研究 第153号』（2019-10）図3-2-4。デマンド交通を入れている 182 市区町村が答えた、
+  //     利用者の移動目的で「最もあてはまるもの」。図の値の合計は 88.4% で、残りは図に載っていない（記載なし）
+  const PURPOSE = [
+    ["通院", 48.4, "#f76707"],
+    ["買物", 31.3, "#adb5bd"],
+    ["通学", 4.4, "#ced4da"],
+    ["その他", 4.3, "#dee2e6", "交流・来訪者・通勤など"],
+    ["記載なし", 11.6, "#f1f3f5"],
+  ];
+  // 右: ODPT の乗降実績 15 サービスで、降りた乗り場の名前から行き先の種類を 6 つに分けた（2026-12-17 集計、
+  //     repos/data-exploration/scripts/demand_dest_genre.py）。通院の割合が大きい 5 つ。順位は「その他」を除いた種類の中での順位
+  const ODPT_MED = [
+    ["埼玉県川越市", "かわまる", 32.7, 1],
+    ["福井県坂井市", "イータク", 24.5, 1],
+    ["群馬県安中市", "あんなカー", 23.5, 1],
+    ["群馬県玉村町", "たまGO", 22.2, 2],
+    ["群馬県富岡市", "愛タク", 17.1, 3],
+  ];
 
   const I = (n, cls = "") => `<span class="ic ic-${n} ${cls}"></span>`;
   const icStyle = document.createElement("style");   // プレゼンテーションで使うアイコン（style.css に無いもの）
@@ -62,22 +69,39 @@
       <div class="d-by rise" style="--d:2"><div>公共交通オープンデータチャレンジ2026作品</div><div>coins dawn 五十嵐・中島</div></div></section>`;
   }
   function sl1() {
-    const max = Math.max(...DEST.rows.map((r) => r[2]));
-    const rows = DEST.rows.map(([nm, sub, v, top], k) => `<div class="row${top ? " top" : ""} rise" style="--d:${1 + k * 0.4}">
-        <div class="nm">${nm}${sub ? `<small>${sub}</small>` : ""}</div>
-        <div class="tr"><span class="b" data-w="${(v / max) * 100}" title="${nm} ${v.toFixed(1)}%"></span><span class="v">${v.toFixed(1)}%</span></div></div>`).join("");
+    // 円グラフ（12 時から時計回り）。切れ目は白い線
+    let acc = 0;
+    const pt = (f) => [Math.sin(f * 2 * Math.PI), -Math.cos(f * 2 * Math.PI)];
+    const slices = PURPOSE.map(([nm, v, c]) => {
+      const f0 = acc / 100, f1 = (acc += v) / 100, [x0, y0] = pt(f0), [x1, y1] = pt(f1);
+      return `<path d="M0 0L${x0.toFixed(4)} ${y0.toFixed(4)}A1 1 0 ${f1 - f0 > .5 ? 1 : 0} 1 ${x1.toFixed(4)} ${y1.toFixed(4)}Z" fill="${c}"><title>${nm} ${v.toFixed(1)}%</title></path>`;
+    }).join("");
+    const leg = PURPOSE.map(([nm, v, c, sub], k) => `<div class="lg${k ? "" : " top"} rise" style="--d:${1.2 + k * 0.3}">
+        <span class="sw" style="background:${c}"></span><span class="nm">${nm}${sub ? `<small>${sub}</small>` : ""}</span><span class="v">${v.toFixed(1)}%</span></div>`).join("");
+    const rows = ODPT_MED.map(([city, nm, v, rk], k) => `<tr class="rise" style="--d:${2.6 + k * 0.35}">
+        <td class="sv"><small>${city}</small>${nm}</td><td class="v">${v.toFixed(1)}%</td><td><span class="rk${rk === 1 ? " one" : ""}">${rk}位</span></td></tr>`).join("");
     return `<section class="slide" data-id="s1">
       <div class="kicker"><span class="d-no">1</span>背景</div>
-      <h2>かわまるで降りた場所は<i class="pt-br"></i><em>医療機関が一番多い</em></h2>
+      <h2>デマンド交通の利用目的で<i class="pt-br"></i>1番多いのは<em>通院</em></h2>
       <div class="body">
-        <div class="hero rise" style="--d:0">
-          <div class="d-lab">降りた場所が医療機関だった乗車</div>
-          <div class="num">32.7<small>%</small></div>
-          <div class="what">3 回に 1 回は通院</div>
+        <div class="d-col">
+          <div class="d-h rise" style="--d:0">デマンド交通の移動目的で1番多いのは<span class="nw">「<em>市民の通院</em>」</span></div>
+          <div class="d-pie">
+            <svg class="pie rise" style="--d:.6" viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="通院 48.4%、買物 31.3%、通学 4.4%、その他 4.3%、記載なし 11.6%">${slices}</svg>
+            <div class="lgs">${leg}</div>
+          </div>
+          <div class="d-note rise" style="--d:2.4">デマンド交通を入れている 182 市区町村の回答（最もあてはまる目的を 1 つ）。記載なしは、図に値の載っていない分</div>
         </div>
-        <div class="d-bars"><div class="d-ttl rise" style="--d:.5">降りた場所の内訳（1 年分・${DEST.n.toLocaleString()} 件）</div>${rows}</div>
+        <div class="d-col">
+          <div class="d-h rise" style="--d:.3">ODPT公開の利用実績でも<span class="nw">「<em>通院</em>」が上位に並ぶ</span></div>
+          <table class="d-tbl">
+            <thead class="rise" style="--d:2.3"><tr><th>サービス</th><th>通院の割合</th><th>ランキング</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div class="d-note rise" style="--d:4.4">降りた乗り場の名前で行き先を種類に分け、「その他」を除いて順位を付けた。15 サービスのうち通院の割合が大きい 5 つ</div>
+        </div>
       </div>
-      <div class="src">データ: かわまる（埼玉県川越市、提供 順風路株式会社）の乗降実績 2025年8月〜2026年7月（公共交通オープンデータセンター、CC BY 4.0）。降りた乗り場の名前で分けて集計。</div></section>`;
+      <div class="src">出典: 国土交通政策研究所「国土交通政策研究 第153号 多様な地域公共交通サービスの導入状況に関する調査研究」（2019年10月）図3-2-4／公共交通オープンデータセンターの乗降実績（CC BY 4.0）: かわまる（川越市、提供 順風路株式会社）2025年8月〜2026年7月、イータク（坂井市）・あんなカー（安中市）・たまGO（玉村町）・愛タク（富岡市）（提供 MONET Technologies株式会社）2025年10月〜2026年3月</div></section>`;
   }
   function sl2() {
     return `<section class="slide" data-id="s2">
@@ -206,18 +230,16 @@
     wrap.classList.add("on");
     fitStage();
     const next = stage.querySelector(`.slide[data-id="${id}"]`);
-    if (slideOn && slideOn !== next) { const o = slideOn; o.classList.remove("on"); o.classList.add("out"); setTimeout(() => o.classList.remove("out"), 700); resetBars(o); }
+    if (slideOn && slideOn !== next) { const o = slideOn; o.classList.remove("on"); o.classList.add("out"); setTimeout(() => o.classList.remove("out"), 700); }
     if (next && slideOn !== next) {
       void next.offsetWidth;
       next.classList.add("on");
-      setTimeout(() => next.querySelectorAll(".d-bars .b").forEach((b) => b.style.width = b.dataset.w + "%"), 500);
     }
     slideOn = next;
   }
-  const resetBars = (s) => s.querySelectorAll(".d-bars .b").forEach((b) => b.style.width = "0");
   function hideSlides() {
     wrap.classList.remove("on");
-    if (slideOn) { const o = slideOn; o.classList.remove("on"); resetBars(o); }
+    if (slideOn) { const o = slideOn; o.classList.remove("on"); }
     slideOn = null;
   }
 
@@ -378,7 +400,7 @@
   const ALL = [
     // 表紙と 4 枚のスライドは、下の帯に文章を出さない（スライドと字幕の両方を読ませない）。帯は下に隠れる
     { chap: "はじめに", ms: 7000, slide: "title", prep: toForm, quiet: true },
-    { chap: "背景", ms: 12000, slide: "s1", prep: toForm, quiet: true },
+    { chap: "背景", ms: 14000, slide: "s1", prep: toForm, quiet: true },
     { chap: "課題", ms: 12000, slide: "s2", prep: toForm, quiet: true },
     { chap: "提案", ms: 13000, slide: "s3", prep: toForm, quiet: true },
     { chap: "検証", ms: 12000, slide: "s4", prep: toForm, quiet: true },
