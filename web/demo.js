@@ -85,21 +85,21 @@
       <h2>デマンド交通の利用目的で<i class="pt-br"></i>1番多いのは<em>通院</em></h2>
       <div class="body">
         <div class="d-col">
-          <div class="d-h rise" style="--d:0">デマンド交通の移動目的で1番多いのは<span class="nw">「<em>市民の通院</em>」</span></div>
+          <div class="d-h rise" style="--d:0">全国182の市区町村のアンケート結果：<br>デマンド交通の利用目的で1番多いのは<span class="nw">「<em>市民の通院</em>」</span></div>
           <div class="d-pie">
             <svg class="pie rise" style="--d:.6" viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="通院 48.4%、買物 31.3%、通学 4.4%、その他 4.3%、記載なし 11.6%">${slices}</svg>
             <div class="lgs">${leg}</div>
           </div>
+          <div class="d-cite rise" style="--d:2.4">出典: 国土交通政策研究所「国土交通政策研究 第153号」（2019年10月）</div>
         </div>
         <div class="d-col">
-          <div class="d-h rise" style="--d:.3">ODPT公開の利用実績でも<span class="nw">「<em>通院</em>」が上位に並ぶ</span></div>
+          <div class="d-h rise" style="--d:.3">ODPT公開のデマンド交通利用実績でも<br><span class="nw">「<em>通院</em>」が上位に並ぶ</span></div>
           <table class="d-tbl">
             <thead class="rise" style="--d:2.3"><tr><th>サービス</th><th>通院の割合</th><th>ランキング</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
-      </div>
-      <div class="src">出典: 国土交通政策研究所「国土交通政策研究 第153号 多様な地域公共交通サービスの導入状況に関する調査研究」（2019年10月）図3-2-4／公共交通オープンデータセンターの乗降実績（CC BY 4.0）: かわまる（川越市、提供 順風路株式会社）2025年8月〜2026年7月、イータク（坂井市）・あんなカー（安中市）・たまGO（玉村町）・愛タク（富岡市）（提供 MONET Technologies株式会社）2025年10月〜2026年3月</div></section>`;
+      </div></section>`;
   }
   function sl2() {
     return `<section class="slide" data-id="s2">
@@ -119,8 +119,7 @@
           <div class="rec rise" style="--d:3"><div class="who"><b>三重県 川越町</b><span>地域公共交通会議（2024年2月）・利用者アンケート</span></div>
             <q>通院での利用が多いこともあり、<mark>帰りの時間がわからないため</mark>、前日まで予約ではなく、当日予約への要望が多い</q></div>
         </div>
-      </div>
-      <div class="src">出典: 辰野町「第２回 辰野町地域公共交通協議会幹事会 議事録」（2023年9月26日）／川越町（三重県）「第５回 川越町地域公共交通会議」会議録（2024年2月27日）</div></section>`;
+      </div></section>`;
   }
   // 時刻の帯（はじめの条件の実際の計算結果から作る）
   function segsOf(o) {
@@ -173,8 +172,7 @@
             <div class="ics"><span style="color:var(--rest)">${I("coffee")}</span><span style="color:var(--errand)">${I("cart")}</span><span style="color:var(--sit)">${I("bench")}</span></div></div>
           <div class="d-ar rise" style="--d:1.5">${I("chevron-double-right")}</div>
           <div class="st rise" style="--d:2"><div class="hd"><span class="n">3</span>予約した便で帰る</div><p>診察がのびても、寄り道を短くするだけ。<b>便に乗り遅れない</b></p><div class="ics">${I("van-passenger")}</div></div>
-        </div>${html}</div></div>
-      <div class="src">時刻の帯は、このサービスのシミュレーションの結果（${ex.date}の実際の予約の記録をもとにした計算）。</div></section>`;
+        </div>${html}</div></div></section>`;
   }
   function sl4(ex) {
     const n = S.med.list.filter((h) => h.g === G).length;
@@ -198,8 +196,7 @@
           ${show ? `<div class="d-tm">${fmt(show.start)} → ${fmt(show.end)}</div><div class="d-ln">${esc(show.spot.s.label)} ${dur(show.stay)}</div>
           <span class="ok">診察が ${dur(show.slack || 0)} のびても間に合う</span>` : ""}
           <div class="tabs3"><span class="on">カフェ</span><span>スーパー</span><span>公民館</span></div></div>
-      </div></div>
-      <div class="src">データ: 医療情報ネット（厚生労働省、2026年6月1日時点、公共データ利用規約 第1.0版）／かわまる 乗降実績・運行情報（提供 順風路株式会社、公共交通オープンデータセンター、CC BY 4.0）／© OpenStreetMap contributors（ODbL）</div></section>`;
+      </div></div></section>`;
   }
   function slEnd() {
     return `<section class="slide title closing" data-id="end">

@@ -84,7 +84,6 @@ body.demo .demo-cur.on { display: block; }
 .slide h2 { display: block; margin: 16px 0 0; font-family: "ZMG Demo", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; font-size: 42px; font-weight: 700; line-height: 1.3; letter-spacing: .01em; }
 .slide h2 em { font-style: normal; color: var(--brand-dark); }
 .slide .body { flex: 1; min-height: 0; display: flex; gap: 40px; margin-top: 30px; }
-.slide .src { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.6; color: var(--sub); }
 .slide .ic { vertical-align: middle; }
 /* 中身は少しずつ遅れて浮かび上がる（--d で順番） */
 .slide .rise { opacity: 0; transform: translateY(14px); }
@@ -105,11 +104,13 @@ body.demo .demo-cur.on { display: block; }
 .slide.title.closing .credit b { color: var(--ink); margin-right: .5em; }
 
 /* 1. 背景: 左に円グラフ（国の調査）、右に表（ODPT の実績） */
-.d-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
-.d-col + .d-col { padding-left: 40px; border-left: 1px solid var(--line); }
+.d-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; padding-top: 76px; }
+.d-col + .d-col { padding-left: 40px; padding-top: 76px; border-left: 1px solid var(--line); }
 .d-h { font-size: 21px; font-weight: 800; line-height: 1.45; }
 .d-h em { font-style: normal; color: var(--brand-dark); }
 .d-h .nw { white-space: nowrap; }
+.d-col .d-h { min-height: 2.9em; }   /* 左右の見出しの高さをそろえ、グラフと表の始まりもそろえる */
+.d-cite { font-size: 13px; color: var(--sub); }
 .d-pie { display: flex; align-items: center; gap: 30px; }
 .d-pie .pie { flex: none; width: 230px; height: 230px; }
 .d-pie .pie path { stroke: #fff; stroke-width: .02; stroke-linejoin: round; }
@@ -236,7 +237,6 @@ body.demo .demo-cur.on { display: block; }
 .stage.pt .pt-br { display: block; }   /* 縦長のスライドだけで改行する位置 */
 .stage.pt .slide h2 { margin-top: 12px; font-size: 27px; line-height: 1.38; }
 .stage.pt .slide .body { flex-direction: column; gap: 22px; margin-top: 18px; justify-content: center; }
-.stage.pt .slide .src { font-size: 11.5px; line-height: 1.5; padding-top: 10px; }
 .stage.pt .slide.title { padding: 30px 26px; }
 .stage.pt .slide.title .logo { zoom: 1.85; }
 .stage.pt .slide.title .d-tag { margin-top: 30px; font-size: 26px; line-height: 1.55; }
@@ -250,6 +250,10 @@ body.demo .demo-cur.on { display: block; }
 .stage.pt .d-col { flex: none; gap: 12px; }
 .stage.pt .d-col + .d-col { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--line); }
 .stage.pt .d-h { font-size: 17px; }
+.stage.pt .d-col .d-h { min-height: 0; }
+.stage.pt .d-col, .stage.pt .d-col + .d-col { padding-top: 0; }
+.stage.pt .d-col + .d-col { padding-top: 16px; }
+.stage.pt .d-cite { font-size: 11px; }
 .stage.pt .d-pie { gap: 18px; }
 .stage.pt .d-pie .pie { width: 150px; height: 150px; }
 .stage.pt .d-pie .lgs { gap: 5px; }
