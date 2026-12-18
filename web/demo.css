@@ -132,17 +132,24 @@ body.demo .demo-cur.on { display: block; }
 .d-tbl .rk.one { background: var(--brand); color: #fff; }
 
 /* 2. 課題: 行きと帰りの絵と、会議録の言葉 */
-.legs { flex: 0 0 350px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
-.leg { display: grid; grid-template-columns: auto 1fr; gap: 14px 16px; align-items: center; padding: 20px 16px; border-radius: 18px; border: 2px solid var(--line); background: #fff; }
-.leg .way { display: flex; align-items: center; gap: 6px; }
-.leg .way .ic { width: 30px; height: 30px; color: var(--sub); }
-.leg .way .arr { width: 20px; height: 20px; color: #adb5bd; }
-.leg .nm { font-size: 22px; font-weight: 800; }
-.leg .say { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 19px; line-height: 1.45; font-weight: 700; white-space: nowrap; }
-.leg .say .ic { width: 30px; height: 30px; flex: none; }
-.leg.ok .say .ic { color: var(--ok); }
-.leg.ng { border-color: #ffc9c9; background: #fff5f5; }
-.leg.ng .say .ic { color: #e03131; }
+.slide[data-id="s2"] h2 { font-size: 36px; }   /* 長い見出しを PC で 1 行に収める */
+.ina { flex: 0 0 520px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+.ina .d-h { min-height: 0; }
+.ina + .recs { padding-left: 40px; border-left: 1px solid var(--line); }
+.gt { display: flex; flex-direction: column; gap: 12px; }
+.gt-ttl { font-size: 15px; font-weight: 700; color: var(--sub); }
+.gr { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 14px; }
+.gr .lb { display: flex; align-items: center; gap: 5px; }
+.gr .lb .ic { width: 26px; height: 26px; color: var(--sub); }
+.gr .lb .arr { width: 18px; height: 18px; color: #adb5bd; }
+.gr .lb b { margin-left: 8px; font-size: 22px; font-weight: 800; }
+.gr .tr { display: flex; align-items: center; gap: 10px; }
+.gr .b { flex: none; height: 34px; width: calc((100% - 96px) * var(--w)); border-radius: 0 4px 4px 0; background: var(--brand); transform-origin: left; }
+.gr.back .b { background: #adb5bd; }
+.slide.on .gr .b { animation: demo-grow 1s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.6s + var(--d, 0) * .28s); }
+.gr .v { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@keyframes demo-grow { from { transform: scaleX(0); } to { transform: none; } }
+.ina .rec q { font-size: 21px; }
 .recs { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .recs-h { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; color: var(--sub); }
 .recs-h .ic { width: 26px; height: 26px; color: var(--brand); }
@@ -268,12 +275,18 @@ body.demo .demo-cur.on { display: block; }
 .stage.pt .d-tbl td.sv small { min-width: 6.6em; margin-right: 6px; font-size: 11px; }
 .stage.pt .d-tbl .rk { font-size: 13px; padding: 2px 8px; }
 /* 2. 課題 */
-.stage.pt .legs { flex: none; flex-direction: row; gap: 12px; }
-.stage.pt .leg { flex: 1 1 0; padding: 14px 12px; gap: 10px; }
-.stage.pt .leg .nm { font-size: 19px; }
-.stage.pt .leg .way .ic { width: 24px; height: 24px; }
-.stage.pt .leg .say { white-space: normal; font-size: 15.5px; align-items: flex-start; gap: 6px; }
-.stage.pt .leg .say .ic { width: 22px; height: 22px; margin-top: 1px; }
+.stage.pt .slide[data-id="s2"] h2 { font-size: 27px; }
+.stage.pt .ina { flex: none; gap: 12px; }
+.stage.pt .ina + .recs { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+.stage.pt .gt { gap: 8px; }
+.stage.pt .gt-ttl { font-size: 12px; }
+.stage.pt .gr { grid-template-columns: 130px 1fr; gap: 8px; }
+.stage.pt .gr .lb .ic { width: 20px; height: 20px; }
+.stage.pt .gr .lb .arr { width: 14px; height: 14px; }
+.stage.pt .gr .lb b { font-size: 17px; margin-left: 4px; }
+.stage.pt .gr .b { height: 24px; width: calc((100% - 76px) * var(--w)); }
+.stage.pt .gr .v { font-size: 18px; }
+.stage.pt .ina .rec q { font-size: 17px; }
 .stage.pt .recs { flex: none; gap: 12px; }
 .stage.pt .recs-h { font-size: 16px; }
 .stage.pt .rec { padding: 14px 18px 12px; }
