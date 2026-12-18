@@ -377,7 +377,8 @@ function hospWarn() {
 
 function panel(o) {
   let tag = "", ttl = "", note = "";
-  const risk = o.slack != null ? (o.slack < 15 * 60 ? ` <span class="tag risk">診察がのびると乗り遅れる</span>` : ` <span class="tag safe">診察が ${dur(o.slack)} のびても間に合う</span>`) : "";
+  // 「診察が N分 のびても間に合う」の N は、乗り場で待つ時間と同じ丸め方（分）。5 分に満たなければ「乗り遅れる」
+  const risk = o.slack != null ? (mins(o.slack) < 5 ? ` <span class="tag risk">診察がのびると乗り遅れる</span>` : ` <span class="tag safe">診察が ${dur(o.slack)} のびても間に合う</span>`) : "";
   switch (o.kind) {
     case "direct":
       tag = risk.trim();
