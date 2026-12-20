@@ -161,8 +161,8 @@
     }
     html += `</div>`;
     return `<section class="slide" data-id="s3">
-      <div class="kicker"><span class="d-no">3</span>提案</div>
-      <h2>帰りの便は<em>余裕をもって先に予約</em>し、<i class="pt-br"></i>空いた時間は<em>寄り道</em>に</h2>
+      <div class="kicker"><span class="d-no">3</span>このサービスのコンセプト</div>
+      <h2>帰りの便は<em>余裕をもって予約</em>。<i class="pt-br"></i>空いた時間の<em>寄り道</em>を提案します</h2>
       <div class="body"><div class="prop">
         <div class="steps3">
           <div class="st rise" style="--d:0"><div class="hd"><span class="n">1</span>帰りの便を先に予約</div><p>診察が終わる見込みより<b>遅めの便</b>を、行きと一緒に押さえておく</p><div class="ics">${I("calendar-check")}</div></div>

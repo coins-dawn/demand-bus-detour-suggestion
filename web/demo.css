@@ -140,7 +140,7 @@ body.demo .demo-cur.on { display: block; }
 .d-tbl .rk.one { background: var(--brand); color: #fff; }
 
 /* 2. 課題: 論文と会議録の言葉を上から並べる */
-.slide[data-id="s2"] h2 { font-size: 36px; }   /* 長い見出しを PC で 1 行に収める */
+.slide[data-id="s2"] h2, .slide[data-id="s3"] h2 { font-size: 36px; }   /* 長い見出しを PC で 1 行に収める */
 .h-arr { margin: 0 .3em; color: var(--sub); }
 .recs { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
 .rec { position: relative; padding: 16px 26px 14px 26px; border-radius: 18px; background: #f8f9fa; border-left: 8px solid var(--brand); }
