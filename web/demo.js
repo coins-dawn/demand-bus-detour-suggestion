@@ -108,7 +108,7 @@
   function sl2() {
     return `<section class="slide" data-id="s2">
       <div class="kicker"><span class="d-no">2</span>課題</div>
-      <h2>診察が終わる時間が読めないから、<i class="pt-br"></i><em>デマンド交通を予約しづらい</em></h2>
+      <h2>診察が終わる時間が読めない<span class="h-arr">→</span><i class="pt-br"></i><em>帰りはデマンド交通を予約しづらい</em></h2>
       <div class="body">
         <div class="recs">
           <div class="rec rise" style="--d:.6"><div class="who"><b>論文</b><span>長野県伊那市「ぐるっとタクシー」の利用実態の分析（交通工学研究発表会、2023年）</span></div>
