@@ -26,7 +26,6 @@
     ["福井県坂井市", "イータク", 24.5, 1],
     ["群馬県安中市", "あんなカー", 23.5, 1],
     ["群馬県玉村町", "たまGO", 22.2, 2],
-    ["群馬県富岡市", "愛タク", 17.1, 3],
   ];
 
   const I = (n, cls = "") => `<span class="ic ic-${n} ${cls}"></span>`;
@@ -89,7 +88,7 @@
       <h2>デマンド交通の利用目的で<i class="pt-br"></i>1番多いのは<em>通院</em></h2>
       <div class="body">
         <div class="d-col">
-          <div class="d-h rise" style="--d:0">全国182市区町村のアンケート結果：<br>最も利用されるのは<span class="nw">「<em>市民の通院</em>」</span></div>
+          <div class="d-h rise" style="--d:0"><span class="sm">デマンド交通を導入している<br>全国182市区町村へのアンケート結果：</span><span class="big">最も利用されるのは<span class="nw">「<em>市民の通院</em>」</span></span></div>
           <div class="d-pie">
             <svg class="pie rise" style="--d:.6" viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="通院 48.4%、買物 31.3%、通学 4.4%、その他 4.3%、記載なし 11.6%">${slices}</svg>
             <div class="lgs">${leg}</div>
@@ -97,11 +96,12 @@
           <div class="d-cite rise" style="--d:2.4">出典: 国土交通政策研究所「国土交通政策研究 第153号」（2019年10月）</div>
         </div>
         <div class="d-col">
-          <div class="d-h rise" style="--d:.3">ODPT公開のデマンド交通利用実績でも<br><span class="nw">「<em>医療機関</em>」で降りる人が上位に並ぶ</span></div>
+          <div class="d-h rise" style="--d:.3"><span class="sm">ODPT公開のデマンド交通利用実績でも</span><span class="big nw">「<em>医療機関</em>」で降りる人が上位に並ぶ</span></div>
           <table class="d-tbl">
             <thead class="rise" style="--d:2.3"><tr><th>サービス</th><th>通院の割合</th><th>ランキング</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
+          <div class="d-cite rise" style="--d:4">※オープンデータでは利用目的が未公表のため、目的地のバス停名称から推定</div>
         </div>
       </div></section>`;
   }
