@@ -110,24 +110,13 @@
       <div class="kicker"><span class="d-no">2</span>課題</div>
       <h2>診察が終わる時間が読めないから、<i class="pt-br"></i><em>デマンド交通を予約しづらい</em></h2>
       <div class="body">
-        <div class="ina">
-          <div class="d-h rise" style="--d:0">長野県伊那市「ぐるっとタクシー」の利用実績：<br><em>病院へは乗るのに、<span class="nw">帰りは乗らない</span></em></div>
-          <div class="gt">
-            <div class="gt-ttl rise" style="--d:.4">病院・診療所との行き来の件数（2020年4月〜2022年8月）</div>
-            <div class="gr go rise" style="--d:.7"><div class="lb">${I("home-variant")}${I("arrow-right-bold", "arr")}${I("hospital-building")}<b>行き</b></div>
-              <div class="tr"><span class="b" style="--w:1"></span><span class="v">2,063件</span></div></div>
-            <div class="gr back rise" style="--d:1.1"><div class="lb">${I("hospital-building")}${I("arrow-right-bold", "arr")}${I("home-variant")}<b>帰り</b></div>
-              <div class="tr"><span class="b" style="--w:${(868 / 2063).toFixed(3)}"></span><span class="v">868件</span></div></div>
-          </div>
-          <div class="rec rise" style="--d:1.8"><div class="who"><b>論文</b><span>今枝・安藤・金森（交通工学研究発表会、2023年）</span></div>
-            <q>病院からの帰りは<mark>別手段の移動をしている人が多い</mark></q></div>
-        </div>
         <div class="recs">
-          <div class="recs-h rise" style="--d:2.4">${I("account-voice")}複数の自治体の会議の記録に同じ声</div>
-          <div class="rec rise" style="--d:2.8"><div class="who"><b>長野県 辰野町</b><span>地域公共交通協議会 幹事会（2023年9月）</span></div>
+          <div class="rec rise" style="--d:.6"><div class="who"><b>論文</b><span>長野県伊那市「ぐるっとタクシー」の利用実態の分析（交通工学研究発表会、2023年）</span></div>
+            <q>病院からの帰りは<mark>別手段の移動をしている人が多い</mark></q></div>
+          <div class="rec rise" style="--d:1.4"><div class="who"><b>長野県 辰野町</b><span>地域公共交通協議会 幹事会（2023年9月）</span></div>
             <q>病院などの<mark>帰りの時間が分からない時は、帰りの予約が難しい</mark></q></div>
-          <div class="rec rise" style="--d:3.4"><div class="who"><b>三重県 川越町</b><span>地域公共交通会議（2024年2月）・委員の発言</span></div>
-            <q>行きは予約できて良いが、病院の場合、<mark>帰りの時間がわからないので、結局、帰りは歩いて</mark>、ふれあいバスを利用したと聞いた。</q></div>
+          <div class="rec rise" style="--d:2.2"><div class="who"><b>三重県 川越町</b><span>地域公共交通会議（2024年2月）・委員の発言</span></div>
+            <q>行きは予約できて良いが、病院の場合、<mark>帰りの時間がわからないので、<span class="nw">結局、帰りは歩いて</span></mark>、ふれあいバスを利用したと聞いた。</q></div>
         </div>
       </div></section>`;
   }
