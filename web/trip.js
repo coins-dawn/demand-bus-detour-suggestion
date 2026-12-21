@@ -132,7 +132,7 @@
       return null;
     }
     // 寄り道の候補（build_walk.py が起点ごとに選んだもの）
-    spotsAt(k) { return (this.walk.c[k] || []).map((i) => ({ i, s: this.data.spots[i], key: "s" + i })); }
+    spotsAt(k) { return (this.walk.c[k] || []).filter((i) => this.data.spots[i]).map((i) => ({ i, s: this.data.spots[i], key: "s" + i })); }
 
     // ---------------------------------------------------------------- 電車（接続を順に見る方法）
     connections() {

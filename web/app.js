@@ -4,6 +4,8 @@ const { District } = Engine;
 const { GROUPS } = Plan;
 const { Trip } = TripPlan;
 
+// データも画面と同じ版で読む（Pages は 10 分ブラウザに残る。kawagoe.json と walk.json の版がずれると、場所の番号が合わなくなる）
+const V = (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || "dev";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fmt = (t) => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}`;
@@ -92,7 +94,7 @@ function doorPath(a, b, kind) {
 // 地区ごとの door_<g>.json を読む（はじめて使うときだけ）
 async function loadDoor(g) {
   if (trip.door[g]) return;
-  const d = await fetch(`data/door_${g}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const d = await fetch(`data/door_${g}.json?v=${V}`).then((r) => r.ok ? r.json() : null).catch(() => null);
   trip.setDoor(g, d || { c: {}, w: {} });
 }
 const pt = (c, p = {}) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: p });
@@ -792,7 +794,7 @@ async function buildMap(container, opt = {}) {
 }
 
 async function main() {
-  const get = (p) => fetch(p).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const get = (p) => fetch(`${p}?v=${V}`).then((r) => r.ok ? r.json() : null).catch(() => null);
   [S.data, S.med, S.walk, S.area] = await Promise.all([get("data/kawagoe.json"), get("data/med.json"), get("data/walk.json"), get("data/area.json")]);
   S.walk = S.walk || { p: {}, c: {} };
   S.geom[G] = (await get(`data/geom_${G}.json`)) || {};

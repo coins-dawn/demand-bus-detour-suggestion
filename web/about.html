@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>このサービスについて｜デマンド交通 寄り道提案ナビ</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=dev">
 <style>
   body { overflow-y: auto; }
   .doc { max-width: 760px; margin: 0 auto; padding: 20px 20px 60px; font-size: 15px; line-height: 1.8; }
@@ -32,7 +32,7 @@
     <li>寄り道の場所は 3 つに分けています: 落ち着ける場所（カフェ・ファストフード・飲食店）／ついでの用事（スーパー・コンビニ・薬局・郵便局・本屋など）／
       座って待てる場所（公園・ベンチ・公民館など）。</li>
     <li>寄り道で過ごす長さは、場所の種類ごとに自然な幅を決めています（たとえばコンビニ・パン屋 5〜15 分、スーパー・公園 20〜55 分、カフェ・飲食店 30〜70 分、公民館・図書館 30〜90 分）。
-      便までの時間がこの幅に収まらない種類は出しません。便までの時間は、乗り場で待たずに寄り道の場所で過ごします。開いている時間（OpenStreetMap に営業時間があればそれ、なければ種類ごとのふつうの時間）の外の場所や、
+      便までの時間がこの幅に収まらない種類は出しません。便までの時間は、乗り場で待たずに寄り道の場所で過ごします。開いている時間（OpenStreetMap か All The Places に営業時間があればそれ、なければ種類ごとのふつうの時間）の外の場所や、
       平日だけの郵便局・銀行を休日に出すことはしません。飲食店は食事どき（昼 11 時から、夜 17 時から）だけ出し、お酒の店・焼肉・持ち帰りだけの店は出しません。</li>
     <li>病院・診療所の休診日と外来受付（なければ診療時間）は医療情報ネットの曜日ごとの情報で見ます。休診日を選ぶと、左のペインに知らせを出します。
       日付のカレンダーには休診日に「休診」と書きます。</li>
@@ -65,7 +65,8 @@
     <li>車の走る時間は道路の地図から計算した目安です。ほかの予約で埋まっているかどうかも計算による目安で、<b>実際の予約の受付とは関係ありません</b>。</li>
     <li>混み具合の 4 段階（空いている／ふつう／混んでいる／とても混んでいる）は、その地区のこの月の中での位置です
       （日は 1 日の人数、時間帯は 1 時間の人数で、下から 3 分の 1・3 分の 2・9 割で区切っています）。</li>
-    <li>歩く速さは分速 50m のゆっくりめです。歩く道のりは道路の地図から計算しています。寄り道の場所の営業時間は OpenStreetMap か種類ごとのふつうの時間で見ているだけなので、出かける前に確かめてください。</li>
+    <li>歩く速さは分速 50m のゆっくりめです。歩く道のりは道路の地図から計算しています。寄り道の場所の営業時間は OpenStreetMap・All The Places か種類ごとのふつうの時間で見ているだけなので、出かける前に確かめてください。</li>
+    <li>寄り道の場所は、OpenStreetMap に無い店を Overture Maps と All The Places で足しています。閉店・移転・名前の変更が反映されていないことがあります。分類の違うものや重なっているものを除き、位置が住所から離れているものは住所の場所に置き直しています。</li>
     <li>歩く道は道路の地図から計算しています。</li>
   </ul>
 
@@ -80,6 +81,16 @@
       地区の範囲の中にあり、時間の載っている病院・診療所（歯科を除く）を抜き出し、受付の時間を曜日ごとにまとめて使っています。</li>
     <li><b>地区のエリア</b>: 総務省統計局「国勢調査 2020 小地域（町丁・字等）境界データ」（<a href="https://www.e-stat.go.jp/gis" target="_blank" rel="noopener">e-Stat 統計GIS</a>）を加工して作成。</li>
     <li><b>寄り道の場所・道路</b>: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（ODbL）。病院・診療所から 600m 以内の場所。</li>
+    <li><b>寄り道の場所（OpenStreetMap に無いもの）</b>: <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps Foundation</a> の places（リリース 2026-12-16.0）を加工。出どころとライセンスは次のとおり。
+      <ul>
+        <li>Data from <a href="https://www.meta.com/" target="_blank" rel="noopener">Meta</a>. Available under <a href="https://cdla.dev/permissive-2-0/" target="_blank" rel="noopener">CDLA Permissive 2.0</a>.</li>
+        <li>Data from <a href="https://opensource.foursquare.com/os-places/" target="_blank" rel="noopener">Foursquare</a>. Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache 2.0</a>. Foursquare data was transformed to the Overture schema. <a href="https://opensource.foursquare.com/places-notice-txt/" target="_blank" rel="noopener">NOTICE.txt</a></li>
+        <li>Data from <a href="https://www.alltheplaces.xyz/" target="_blank" rel="noopener">AllThePlaces</a>. Available under <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.ja" target="_blank" rel="noopener">CC0 1.0</a>.</li>
+        <li>Data from <a href="https://uberall.com/" target="_blank" rel="noopener">Uberall</a>. Available under <a href="https://cdla.dev/permissive-2-0/" target="_blank" rel="noopener">CDLA Permissive 2.0</a>.</li>
+      </ul>
+      分類の違うもの・重なっているものを除き、名前を一部直し、住所から 150m 以上離れている点は住所の場所に置き直しています。</li>
+    <li><b>チェーン店の営業時間と、一部のチェーン店</b>: <a href="https://www.alltheplaces.xyz/" target="_blank" rel="noopener">All The Places</a>（2026-12-05 の回、<a href="https://creativecommons.org/publicdomain/zero/1.0/deed.ja" target="_blank" rel="noopener">CC0 1.0</a>）。</li>
+    <li><b>住所から場所を求める</b>: 国土交通省「街区レベル位置参照情報」（2025年版、11201-24.0a.zip）を加工。</li>
     <li><b>車の所要時間と道の形、歩く道の形</b>: OpenStreetMap の道路から <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> で計算（歩く道は徒歩の設定）。</li>
     <li><b>背景地図</b>: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>（© OpenMapTiles、© OpenStreetMap contributors）。</li>
     <li><b>アイコン</b>: Material Design Icons（<a href="https://iconify.design/" target="_blank" rel="noopener">Iconify</a> 経由、Apache License 2.0）。</li>
