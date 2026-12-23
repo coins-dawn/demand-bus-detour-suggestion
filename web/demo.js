@@ -1,4 +1,4 @@
-// デモモード（3 分以内）: 表紙 → 4 枚のスライド（背景・課題・提案・検証）→ 機能の紹介 → おわり
+// デモモード: 表紙 → 5 つのスライド（概要・背景・課題・アイディア・利用しているオープンデータ）→ 機能の紹介 → おわり
 // ・ナレーションは画面の下の帯に出す（アプリは帯のぶんだけ縮める。何も隠さない）
 // ・スライドはアプリの前面に浮かび上がる。1280×720 で作り、画面の大きさに合わせて拡大縮小する
 // ・注目させるところは青い枠で囲んで点滅させる。枠は毎フレーム測り直す（ペインが動いても追いかける）
@@ -62,16 +62,48 @@
   const his = [];   // 枠（いくつでも）
 
   // ---------------------------------------------------------------- スライド
-  const LOGO = `<span class="logo"><span class="van"><span class="k">デマンド交通</span><span class="m">寄り道提案ナビ</span><span class="w l"></span><span class="w r"></span></span></span>`;
-  // 表紙のキャッチコピー（2026-12-18 ユーザー指定）。「」の中だけオレンジ
+  // 2026-12-23 ユーザーの Google スライド（「デマンド交通 寄り道提案シミュレーション」8 枚）をもとに作り直した。
+  // 中身・順番・イラストはそのスライドのもの。見た目と字はこちらで整えた。見出しには句読点を付けない
+  // 同じ見出しで中身だけ替わるスライド（背景・課題）は、段の ph で中身（.ph）を切り替える
+  const TITLE = `<span class="t-k">デマンド交通</span><span class="t-m">寄り道提案シミュレーション</span>`;
+  const BY = `<div>公共交通オープンデータチャレンジ2026作品</div><div>coins dawn 五十嵐・中島</div>`;
+  // 表紙・おわりのキャッチコピー（2026-12-18 ユーザー指定）。「」の中だけオレンジ
   const TAG = `デマンド交通×通院の課題<br>「<em>診察が終わる時間が読めない、<i class="pt-br"></i>予約しづらい</em>」<br>を解決します`;
+  const IMG = (f, alt, cls = "") => `<img class="ill ${cls}" src="img/${f}.webp?v=${V}" alt="${alt}">`;
+  const EMO = (n) => `<img class="emo" src="img/emoji-${n}.svg" alt="">`;
+  // 吹き出し。t はしっぽの向き（b 下・l 左・r 右）、at は図の中の置き場所（CSS の left/top など）
+  const BUB = (html, t, at, d) => `<div class="bub t-${t} rise2" style="${at};--d:${d}">${html}</div>`;
+  const kick = (n, s) => `<div class="kicker"><span class="d-no">${n}</span>${s}</div>`;
   function slTitle() {
     return `<section class="slide title" data-id="title">
-      <div class="rise" style="--d:0">${LOGO}</div>
-      <div class="d-tag rise" style="--d:1">${TAG}</div>
-      <div class="d-by rise" style="--d:2"><div>公共交通オープンデータチャレンジ2026作品</div><div>coins dawn 五十嵐・中島</div></div></section>`;
+      <div class="cv-txt">
+        <h1 class="d-ttl rise" style="--d:0">${TITLE}</h1>
+        <div class="d-by rise" style="--d:1">${BY}</div>
+      </div>
+      <div class="cv-ill rise" style="--d:.6">${IMG("idea-phone", "スマホを見て思いつく人")}</div></section>`;
   }
-  function sl1() {
+  function slOverview() {
+    const row = (lead, html, d) => `<li class="rise" style="--d:${d}">${lead}<span>${html}</span></li>`;
+    const dot = `<i class="dt"></i>`;
+    return `<section class="slide" data-id="ov">
+      ${kick(1, "応募作品の概要")}
+      <div class="body ov">
+        <ul class="ov-card">
+          ${row(EMO("light-bulb"), `オープンデータで<em>デマンド交通 × 通院</em>の課題を解決するアイディアを考案`, 0)}
+          ${row(EMO("pleading-face"), `toC向けサービスを実装したい！・・・しかし、サービスに必要な<span class="nw">「デマンド交通のリアルタイム予約状況」</span>がオープンデータで公開されていない`, .8)}
+        </ul>
+        <div class="ov-ar rise" style="--d:2.2">${I("arrow-right-bold")}</div>
+        <ul class="ov-card">
+          ${row(dot, `予約状況を、オープンデータで公開されている<span class="nw">「<em>デマンド交通の利用実績</em>」</span>で代替した<em>toCサービスのシミュレーション</em>を開発`, 2.8)}
+          ${row(dot, `アイディアの有用性を検証できるWebサイトを構築しました`, 3.6)}
+        </ul>
+        <div class="ov-ar rise" style="--d:5">${I("arrow-right-bold")}</div>
+        <ul class="ov-card ask">
+          ${row(dot, `いい感じなら、ぜひ<b>リアルタイム予約状況の公開</b>を検討してください！<span class="to">＞ デマンド交通事業者の皆さま</span>`, 5.6)}
+        </ul>
+      </div></section>`;
+  }
+  function slBg() {
     // 円グラフ（12 時から時計回り）。切れ目は白い線
     let acc = 0;
     const pt = (f) => [Math.sin(f * 2 * Math.PI), -Math.cos(f * 2 * Math.PI)];
@@ -79,134 +111,103 @@
       const f0 = acc / 100, f1 = (acc += v) / 100, [x0, y0] = pt(f0), [x1, y1] = pt(f1);
       return `<path d="M0 0L${x0.toFixed(4)} ${y0.toFixed(4)}A1 1 0 ${f1 - f0 > .5 ? 1 : 0} 1 ${x1.toFixed(4)} ${y1.toFixed(4)}Z" fill="${c}"><title>${nm} ${v.toFixed(1)}%</title></path>`;
     }).join("");
-    const leg = PURPOSE.map(([nm, v, c, sub], k) => `<div class="lg${k ? "" : " top"} rise" style="--d:${1.2 + k * 0.3}">
+    const leg = PURPOSE.map(([nm, v, c, sub], k) => `<div class="lg${k ? "" : " top"} rise2" style="--d:${1.4 + k * 0.25}">
         <span class="sw" style="background:${c}"></span><span class="nm">${nm}${sub ? `<small>${sub}</small>` : ""}</span><span class="v">${v.toFixed(1)}%</span></div>`).join("");
-    const rows = ODPT_MED.map(([city, nm, v, rk], k) => `<tr class="rise" style="--d:${2.6 + k * 0.35}">
+    const rows = ODPT_MED.map(([city, nm, v, rk], k) => `<tr class="rise2" style="--d:${1.2 + k * 0.3}">
         <td class="sv"><small>${city}</small>${nm}</td><td class="v">${v.toFixed(1)}%</td><td><span class="rk${rk === 1 ? " one" : ""}">${rk}位</span></td></tr>`).join("");
-    return `<section class="slide" data-id="s1">
-      <div class="kicker"><span class="d-no">1</span>背景</div>
+    return `<section class="slide" data-id="bg">
+      ${kick(2, "背景")}
       <h2>デマンド交通の利用目的で<i class="pt-br"></i>1番多いのは<em>通院</em></h2>
-      <div class="body">
-        <div class="d-col">
-          <div class="d-h rise" style="--d:0"><span class="sm">デマンド交通を導入している<br>全国182市区町村へのアンケート結果：</span><span class="big">最も利用されるのは<span class="nw">「<em>市民の通院</em>」</span></span></div>
-          <div class="d-pie">
-            <svg class="pie rise" style="--d:.6" viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="通院 48.4%、買物 31.3%、通学 4.4%、その他 4.3%、記載なし 11.6%">${slices}</svg>
-            <div class="lgs">${leg}</div>
+      <div class="body bg">
+        <div class="bg-ill rise" style="--d:.4">${IMG("walk-to-hospital", "バス停から病院へ歩く人")}</div>
+        <div class="phs">
+          <div class="ph d-col" data-ph="1">
+            <div class="d-h rise2" style="--d:0"><span class="sm">デマンド交通を導入済の全国182自治体へのアンケート結果：</span><span class="big">最も利用されるのは<span class="nw">「<em>市民の通院</em>」</span></span></div>
+            <div class="d-pie">
+              <svg class="pie rise2" style="--d:.7" viewBox="-1.02 -1.02 2.04 2.04" role="img" aria-label="通院 48.4%、買物 31.3%、通学 4.4%、その他 4.3%、記載なし 11.6%">${slices}</svg>
+              <div class="lgs">${leg}</div>
+            </div>
+            <div class="d-cite rise2" style="--d:2.8">出典: 国土交通政策研究所「国土交通政策研究 第153号」（2019年10月）</div>
           </div>
-          <div class="d-cite rise" style="--d:2.4">出典: 国土交通政策研究所「国土交通政策研究 第153号」（2019年10月）</div>
-        </div>
-        <div class="d-col">
-          <div class="d-h rise" style="--d:.3"><span class="sm">ODPT公開のデマンド交通利用実績でも</span><span class="big nw">「<em>医療機関</em>」で降りる人が上位に並ぶ</span></div>
-          <table class="d-tbl">
-            <thead class="rise" style="--d:2.3"><tr><th>サービス</th><th>通院の割合</th><th>ランキング</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <div class="d-cite rise" style="--d:4">※オープンデータでは利用目的が未公表のため、目的地のバス停名称から推定</div>
+          <div class="ph d-col" data-ph="2">
+            <div class="d-h rise2" style="--d:0"><span class="sm">ODPT公開のデマンド交通利用実績でも</span><span class="big nw">「<em>医療機関</em>」で降りる人が上位に並ぶ</span></div>
+            <table class="d-tbl">
+              <thead class="rise2" style="--d:.8"><tr><th>サービス</th><th>通院の割合</th><th>ランキング</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+            <div class="d-cite rise2" style="--d:2.6">※オープンデータでは利用目的が未公表のため、目的地のバス停名称から推定</div>
+          </div>
         </div>
       </div></section>`;
   }
-  function sl2() {
-    return `<section class="slide" data-id="s2">
-      <div class="kicker"><span class="d-no">2</span>課題</div>
-      <h2>診察が終わる時間が読めない<span class="h-arr">→</span><i class="pt-br"></i><em>帰りはデマンド交通を予約しづらい</em></h2>
-      <div class="body">
-        <div class="recs">
-          <div class="rec rise" style="--d:.6"><div class="who"><b>論文</b><span>長野県伊那市「ぐるっとタクシー」の利用実態の分析（交通工学研究発表会、2023年）</span></div>
+  function slIssue() {
+    return `<section class="slide" data-id="issue">
+      ${kick(3, "デマンド交通 × 通院の課題")}
+      <h2><em>病院からの帰り</em>はデマンド交通を<i class="pt-br"></i><em>予約しづらい</em></h2>
+      <div class="body phs">
+        <div class="ph is-scene" data-ph="1">
+          <figure class="fig f-wait rise2" style="--d:0">${IMG("waiting-room", "待合室で診察を待つ人")}
+            ${BUB("診察がいつ終わるか<br>わからない…", "b", "left:30%;bottom:88%", 1)}</figure>
+          <div class="d-arw rise2" style="--d:2.2">${I("arrow-right-bold")}</div>
+          <figure class="fig f-miss rise2" style="--d:2.8">${IMG("missed-bus", "走り去るデマンドバスを追いかける人")}
+            ${BUB("診察が長引いて<br>予約の時間に<br>間に合わなかった…", "l", "left:62%;top:50%", 3.8)}</figure>
+        </div>
+        <div class="ph recs" data-ph="2">
+          <div class="rec rise2" style="--d:0"><div class="who"><b>論文</b><span>長野県伊那市「ぐるっとタクシー」の利用実態の分析（交通工学研究発表会、2023年）</span></div>
             <q>病院からの帰りは<mark>別手段の移動をしている人が多い</mark></q></div>
-          <div class="rec rise" style="--d:1.4"><div class="who"><b>長野県 辰野町</b><span>地域公共交通協議会 幹事会（2023年9月）</span></div>
+          <div class="rec rise2" style="--d:.9"><div class="who"><b>長野県 辰野町</b><span>地域公共交通協議会 幹事会（2023年9月）</span></div>
             <q>病院などの<mark>帰りの時間が分からない時は、帰りの予約が難しい</mark></q></div>
-          <div class="rec rise" style="--d:2.2"><div class="who"><b>三重県 川越町</b><span>地域公共交通会議（2024年2月）・委員の発言</span></div>
+          <div class="rec rise2" style="--d:1.8"><div class="who"><b>三重県 川越町</b><span>地域公共交通会議（2024年2月）・委員の発言</span></div>
             <q>行きは予約できて良いが、病院の場合、<mark>帰りの時間がわからないので、<span class="nw">結局、帰りは歩いて</span></mark>、ふれあいバスを利用したと聞いた。</q></div>
         </div>
       </div></section>`;
   }
-  // 時刻の帯（はじめの条件の実際の計算結果から作る）
-  function segsOf(o) {
-    const out = [], st = o.steps;
-    for (let j = 0; j < st.length; j++) {
-      const s = st[j];
-      if (s.type === "walk" && s.sec > 0) out.push({ k: "walk", a: s.t, b: s.t + s.sec });
-      else if (s.type === "stay") out.push({ k: "stay", a: s.t, b: s.t + s.sec, name: s.spot.label, kind: s.spot.kind });
-      else if (s.type === "waitstop" && s.sec > 0) out.push({ k: "wait", a: s.t, b: s.t + s.sec });
-      else if (s.type === "board") { const al = st.slice(j + 1).find((x) => x.type === "alight"); out.push({ k: "bus", a: s.t, b: al ? al.t : s.t }); }
-    }
-    // 乗り場で待つ時間が手順に無いときは、すき間から作る
-    out.sort((x, y) => x.a - y.a);
-    for (let j = 1; j < out.length; j++) if (out[j].k === "bus" && out[j].a - out[j - 1].b >= 120)
-      out.splice(j, 0, { k: "wait", a: out[j - 1].b, b: out[j].a }), j++;
-    return out;
-  }
-  function sl3(ex) {
-    const E = DEFAULT.E;
-    let html = `<div class="tl rise" style="--d:3"><div class="d-ttl">たとえば（${ex.hname} → ${ex.sname}、診察が ${fmt(E)} に終わる見込み）</div>`;
-    if (ex.plain && ex.rec) {
-      const A = Math.floor((E - 20 * 60) / 1800) * 1800, B = Math.ceil((Math.max(ex.plain.end, ex.rec.end) + 5 * 60) / 1800) * 1800;
-      const pc = (t) => ((t - A) / (B - A)) * 100;
-      const bar = (s) => {
-        const w = pc(s.b) - pc(s.a);
-        const lab = s.k === "wait" ? `${I("timer-sand")}${w > 15 && !PHONE ? `乗り場で ${dur(s.b - s.a)} 待つ` : w > 5 ? dur(s.b - s.a) : ""}`
-          : s.k === "stay" ? `${I(KIND_ICON[s.kind] || "coffee")}${s.name}で ${dur(s.b - s.a)}`
-          : s.k === "bus" ? `${I("van-passenger")}${w > (PHONE ? 24 : 9) ? "かわまる" : ""}` : "";
-        return `<div class="seg k-${s.k}" style="left:${pc(s.a)}%;width:${w}%">${lab}</div>`;
-      };
-      const row = (who, o, extra = "") => `<div class="rowt"><div class="who">${who}</div><div class="track">
-          <div class="seg k-dr" style="left:0;width:${pc(E)}%">${I("hospital-building")}診察</div>${segsOf(o).map(bar).join("")}${extra}</div></div>`;
-      const sl = ex.rec.slack || 0;
-      html += row("寄り道なし", ex.plain);
-      html += `<div style="height:50px"></div>`;
-      html += row(`<span style="color:var(--brand-dark)">提案</span>`, ex.rec,
-        sl > 0 ? `<div class="slack" style="left:${pc(E)}%;width:${pc(E + sl) - pc(E)}%"><span>診察が ${dur(sl)} のびても間に合う</span></div>` : "");
-      const ticks = []; for (let t = A; t <= B; t += 1800) ticks.push(`<span style="left:${pc(t)}%">${fmt(t)}</span>`);
-      html += `<div class="d-axis">${ticks.join("")}</div>`;
-    }
-    html += `</div>`;
-    return `<section class="slide" data-id="s3">
-      <div class="kicker"><span class="d-no">3</span>このサービスのコンセプト</div>
-      <h2>帰りの便は<em>余裕をもって予約</em>。<i class="pt-br"></i>空いた時間の<em>寄り道</em>を提案します</h2>
-      <div class="body"><div class="prop">
-        <div class="steps3">
-          <div class="st rise" style="--d:0"><div class="hd"><span class="n">1</span>帰りの便を先に予約</div><p>診察が終わる見込みより<b>遅めの便</b>を、行きと一緒に押さえておく</p><div class="ics">${I("calendar-check")}</div></div>
-          <div class="d-ar rise" style="--d:.5">${I("chevron-double-right")}</div>
-          <div class="st rise" style="--d:1"><div class="hd"><span class="n">2</span>早く終わったら寄り道</div><p>便までの時間を、病院のまわりの<b>カフェ・スーパー・公民館</b>などで過ごす</p>
-            <div class="ics"><span style="color:var(--rest)">${I("coffee")}</span><span style="color:var(--errand)">${I("cart")}</span><span style="color:var(--sit)">${I("bench")}</span></div></div>
-          <div class="d-ar rise" style="--d:1.5">${I("chevron-double-right")}</div>
-          <div class="st rise" style="--d:2"><div class="hd"><span class="n">3</span>予約した便で帰る</div><p>診察がのびても、寄り道を短くするだけ。<b>便に乗り遅れない</b></p><div class="ics">${I("van-passenger")}</div></div>
-        </div>${html}</div></div></section>`;
-  }
-  function sl4(ex) {
-    const n = S.med.list.filter((h) => h.g === G).length;
-    const show = ex.rec;
-    return `<section class="slide" data-id="s4">
-      <div class="kicker"><span class="d-no">4</span>検証</div>
-      <h2>オープンデータで、<i class="pt-br"></i><em>提案が役に立つか</em>をシミュレーション</h2>
-      <div class="body"><div class="flow4">
-        <div class="col">
-          <div class="dsrc main rise" style="--d:0"><span class="d-dot" style="background:#e03131">${I("hospital-building")}</span><b>医療情報ネット（厚生労働省）</b><span class="desc">病院・診療所の場所、外来受付の時間、休診日（地区2 の ${n} か所）</span></div>
-          <div class="dsrc main rise" style="--d:.6"><span class="d-dot" style="background:var(--brand)">${I("van-passenger")}</span><b>かわまるの予約の記録</b><span class="desc">乗降実績（公共交通オープンデータセンター）。その日に実際に乗った人の予約</span></div>
-          <div class="dsrc rise" style="--d:1.2"><span class="d-dot" style="background:#5c6670">${I("map-marker-path")}</span><b>OpenStreetMap</b><span class="desc">寄り道の場所と、歩く道・車の道</span></div>
+  function slIdea() {
+    const B = (html, t, at, d) => BUB(html, t, at, d).replace("rise2", "rise");
+    return `<section class="slide" data-id="idea">
+      ${kick(4, "課題解決のアイディア")}
+      <h2>帰りの便は<em>余裕をもって予約</em><span class="h-gap"></span><i class="pt-br"></i>空いた時間の<em>寄り道</em>を提案する</h2>
+      <div class="body idea">
+        <figure class="fig f-me rise" style="--d:0">${IMG("idea-phone", "スマホでバスを予約する人")}
+          ${B("診察は11時に<br>終わる見込み<br>だけど…", "r", "right:84%;top:4%", .8)}
+          ${B("バスは12時に<br>予約して、<br>空いた時間は<br>買い物しよう", "r", "right:84%;top:50%", 1.8)}</figure>
+        <div class="br br1">
+          <div class="br-lb rise" style="--d:3.2"><span>予定通り<br>終わったら</span>${I("arrow-right-bold")}</div>
+          <figure class="fig f-shop rise" style="--d:3.6">${IMG("shopping", "スーパーで買い物をする人")}
+            ${B("買い物をして<br>帰ろう♪", "r", "right:86%;top:4%", 4.2)}</figure>
         </div>
-        <div class="d-ar rise" style="--d:1.6">${I("arrow-right-bold")}</div>
-        <div class="sim rise" style="--d:2"><div class="hd">${I("database-outline")}シミュレーション</div>
-          <ol><li>その日の<b>実際の予約</b>を、配車の計算で受け付け直し、車の動きを再現する</li>
-            <li>そこへ<b>帰りの予約</b>を差し込み、取れる便を探す</li>
-            <li>便までの時間に、<b>開いていて歩いて行ける</b>寄り道の場所を探す</li></ol></div>
-        <div class="d-ar rise" style="--d:2.6">${I("arrow-right-bold")}</div>
-        <div class="outc rise" style="--d:3"><div class="hd">帰りの経路の候補</div>
-          ${show ? `<div class="d-tm">${fmt(show.start)} → ${fmt(show.end)}</div><div class="d-ln">${esc(show.spot.s.label)} ${dur(show.stay)}</div>
-          <span class="ok">診察が ${dur(show.slack || 0)} のびても間に合う</span>` : ""}
-          <div class="tabs3"><span class="on">カフェ</span><span>スーパー</span><span>公民館</span></div></div>
-      </div></div></section>`;
+        <div class="br br2">
+          <div class="br-lb rise" style="--d:5.4"><span>診察が<br>長引いたら</span>${I("arrow-right-bold")}</div>
+          <figure class="fig f-back rise" style="--d:5.8">${IMG("walk-to-stop", "病院からバス停へ歩く人")}
+            ${B("買い物はまた<br>今度にして<br>まっすぐ帰ろう", "b", "left:52%;bottom:72%", 6.4)}</figure>
+        </div>
+      </div></section>`;
+  }
+  function slData() {
+    const n = S.med.list.filter((h) => h.g === G).length;
+    const card = (ic, col, name, src, use, d, cls = "") => `<div class="dc ${cls} rise" style="--d:${d}">
+        <span class="d-dot" style="background:${col}">${I(ic)}</span><b>${name}</b><span class="src">${src}</span><div class="use">${use}</div></div>`;
+    return `<section class="slide" data-id="data">
+      ${kick(5, "利用しているオープンデータ")}
+      <div class="body data">
+        ${card("van-passenger", "var(--brand)", "デマンド交通の利用実績", "かわまる 運行情報・乗降実績（埼玉県川越市）<br>公共交通オープンデータセンター", `リアルタイム予約状況の代わりに使う<ol><li><b>その日に実際に乗った人の予約</b>を、配車の計算で受け付け直す</li><li>車の動きを再現し、そこへ<b>帰りの予約</b>を差し込む</li><li>取れる便と、そのあいだの<b>寄り道</b>を探す</li></ol>`, 0, "main")}
+        ${card("hospital-building", "#e03131", "病院・診療所", "医療情報ネット（厚生労働省）", `場所・外来受付の時間・休診日（地区2 の ${n} か所）`, .6)}
+        ${card("coffee", "var(--rest)", "寄り道の場所", "OpenStreetMap・Overture Maps・All The Places", "カフェ・スーパー・公園など 1,812 か所と営業時間", 1)}
+        ${card("map-marker-path", "#5c6670", "道と地図", "OpenStreetMap・OpenFreeMap", "歩く道・車の道と、背景の地図", 1.4)}
+        ${card("layers-outline", "var(--sit)", "地区のエリア", "国勢調査 2020 小地域境界（e-Stat）", "かわまるの地区の範囲", 1.8)}
+      </div></section>`;
   }
   function slEnd() {
     return `<section class="slide title closing" data-id="end">
-      <div class="rise" style="--d:0">${LOGO}</div>
+      <h1 class="d-ttl rise" style="--d:0">${TITLE}</h1>
       <div class="d-tag rise" style="--d:1">${TAG}</div>
       <div class="d-try rise" style="--d:1.6">病院や日付、時刻を変えて、<i class="pt-br"></i>ほかの帰り方も試してみてください<span>https://coins-dawn.github.io/demand-bus-detour-suggestion/</span></div>
       <div class="credit rise" style="--d:2">
         <div><b>デマンド交通</b>かわまる 運行情報・乗降実績（埼玉県川越市、提供 順風路株式会社）公共交通オープンデータセンター、CC BY 4.0</div>
         <div><b>病院・診療所</b>医療情報ネット（厚生労働省）公共データ利用規約 第1.0版</div>
         <div><b>地区のエリア</b>国勢調査 2020 小地域境界（e-Stat、総務省統計局）を加工</div>
-        <div><b>寄り道の場所・道路・地図</b>© OpenStreetMap contributors（ODbL）、OpenFreeMap（© OpenMapTiles）</div></div></section>`;
+        <div><b>寄り道の場所</b>© OpenStreetMap contributors（ODbL）、Overture Maps Foundation（Meta・Foursquare・Microsoft ほか）、All The Places（CC0）</div>
+        <div><b>道路・地図</b>© OpenStreetMap contributors（ODbL）、OpenFreeMap（© OpenMapTiles）</div></div></section>`;
   }
 
   let slideOn = null;
@@ -220,10 +221,12 @@
       stage.style.transform = `translate(-50%, -50%) scale(${Math.min(w / 1280, h / 720) * 0.93})`;
     }
   }
-  function showSlide(id) {
+  function showSlide(id, ph = 1) {
     wrap.classList.add("on");
     fitStage();
     const next = stage.querySelector(`.slide[data-id="${id}"]`);
+    // 中身の切り替え（.ph）。外したほうの中身は、次に出すときに頭から浮かび上がる
+    if (next) for (const p of next.querySelectorAll(".ph")) p.classList.toggle("cur", p.dataset.ph === String(ph));
     if (slideOn && slideOn !== next) { const o = slideOn; o.classList.remove("on"); o.classList.add("out"); setTimeout(() => o.classList.remove("out"), 700); }
     if (next && slideOn !== next) {
       void next.offsetWidth;
@@ -389,15 +392,18 @@
   }
 
   // ---------------------------------------------------------------- 段（ms はその段を見せる長さ）
-  let EX = null;   // はじめの条件の計算結果（スライドの例に使う）
   // pc: PC だけの段、phone: スマホだけの段
   const ALL = [
-    // 表紙と 4 枚のスライドは、下の帯に文章を出さない（スライドと字幕の両方を読ませない）。帯は下に隠れる
-    { chap: "はじめに", ms: 7000, slide: "title", prep: toForm, quiet: true },
-    { chap: "背景", ms: 14000, slide: "s1", prep: toForm, quiet: true },
-    { chap: "課題", ms: 12000, slide: "s2", prep: toForm, quiet: true },
-    { chap: "提案", ms: 13000, slide: "s3", prep: toForm, quiet: true },
-    { chap: "検証", ms: 12000, slide: "s4", prep: toForm, quiet: true },
+    // 表紙と 5 つのスライドは、下の帯に文章を出さない（スライドと字幕の両方を読ませない）。帯は下に隠れる。
+    // ph: 同じスライドの中身の切り替え（見出しはそのまま、下の中身だけ替わる）
+    { chap: "はじめに", ms: 5000, slide: "title", prep: toForm, quiet: true },
+    { chap: "概要", ms: 14000, slide: "ov", prep: toForm, quiet: true },
+    { chap: "背景", ms: 8000, slide: "bg", ph: 1, prep: toForm, quiet: true },
+    { chap: "背景", ms: 8000, slide: "bg", ph: 2, prep: toForm, quiet: true },
+    { chap: "課題", ms: 8000, slide: "issue", ph: 1, prep: toForm, quiet: true },
+    { chap: "課題", ms: 10000, slide: "issue", ph: 2, prep: toForm, quiet: true },
+    { chap: "アイディア", ms: 12000, slide: "idea", prep: toForm, quiet: true },
+    { chap: "データ", ms: 9000, slide: "data", prep: toForm, quiet: true },
     { chap: "使い方", ms: 8000, prep: toForm, mark: () => [fld("to"), fld("from")],
       html: () => `ここからは使い方です。まず、通う<b>病院</b>と、<b>家の近くのバス停</b>を選びます。かわまるの地区2 の病院・診療所 ${S.med.list.filter((h) => h.g === G).length} か所から選べます。` },
     { chap: "使い方", ms: 9000, pc: true, prep: toForm, mark: () => [document.querySelector(".maplibregl-popup-content")],
@@ -504,7 +510,7 @@
     clearTimeout(D.timer); D.paused = false; setPauseIcon();
     mark(null);
     document.body.classList.toggle("quiet", !!st.quiet);
-    if (st.slide) showSlide(st.slide); else { hideSlides(); }
+    if (st.slide) showSlide(st.slide, st.ph); else { hideSlides(); }
     if (st.slide) {   // 輪は満ちた状態から。前の段の残りから巻き戻る動きは見せない
       const rm = ring.querySelector(".rm"); rm.style.transition = "none"; rm.style.strokeDashoffset = "0"; void rm.getBoundingClientRect(); rm.style.transition = "";
     }
@@ -529,23 +535,15 @@
   async function loadFont() {
     if (!document.getElementById("zmg-demo")) {
       try {
-        const css = await (await fetch("https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700&display=swap")).text();
+        // 見出し・吹き出しは Zen Maru Gothic、本文は同じ系統の Zen Kaku Gothic New
+        const css = await (await fetch("https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap")).text();
         const st = document.createElement("style"); st.id = "zmg-demo";
-        st.textContent = css.replace(/font-family:\s*'Zen Maru Gothic'/g, "font-family: 'ZMG Demo'");
+        st.textContent = css.replace(/font-family:\s*'Zen Maru Gothic'/g, "font-family: 'ZMG Demo'").replace(/font-family:\s*'Zen Kaku Gothic New'/g, "font-family: 'ZKG Demo'");
         document.head.appendChild(st);
       } catch (e) { /* 読めなければ丸ゴシックの代わりの字で */ }
     }
-    await Promise.race([document.fonts.load("700 40px 'ZMG Demo'", stage.textContent.slice(0, 2000)), wait(3000)]).catch(() => {});
-  }
-  // "20260711" → 「2026年7月11日（土）」
-  const dateJa = (d) => { const x = S.data.days.find((y) => y.date === d); return `${+d.slice(0, 4)}年${+d.slice(4, 6)}月${+d.slice(6)}日${x ? `（${x.wd}）` : ""}`; };
-  async function example() {
-    await loadDoor(G);
-    const r = trip.back(DEFAULT.hosp, DEFAULT.stop, DEFAULT.E, { buffer: true, group: null });
-    const opts = r.opts.filter((o) => o.kind !== "taxi" && o.kind !== "wait");
-    const spots = opts.filter((o) => o.kind === "spot");
-    return { plain: opts.find((o) => o.kind !== "spot"), rec: spots.find((o) => (o.slack || 0) >= 15 * 60) || spots[0],
-      hname: medOf(DEFAULT.hosp).name, sname: stopName(DEFAULT.stop), date: dateJa(DEFAULT.date) };
+    const txt = stage.textContent.slice(0, 3000);
+    await Promise.race([Promise.all(["700 40px 'ZMG Demo'", "900 40px 'ZMG Demo'", "500 20px 'ZKG Demo'", "700 20px 'ZKG Demo'"].map((f) => document.fonts.load(f, txt))), wait(3000)]).catch(() => {});
   }
   async function start() {
     if (D.on || !window.READY) return;
@@ -555,8 +553,7 @@
     stage.classList.toggle("pt", PHONE);
     document.body.classList.toggle("demo-phone", PHONE);
     await toForm();
-    EX = await example();
-    stage.innerHTML = slTitle() + sl1() + sl2() + sl3(EX) + sl4(EX) + slEnd(); stage.appendChild(ring);
+    stage.innerHTML = slTitle() + slOverview() + slBg() + slIssue() + slIdea() + slData() + slEnd(); stage.appendChild(ring);
     await loadFont();
     btn.disabled = false;
     D.on = true; D.paused = false; curXY = null;
